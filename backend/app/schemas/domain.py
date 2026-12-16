@@ -135,6 +135,7 @@ class ApplicationRecord(BaseModel):
     skill_recommendations: list[SkillRecommendation] = Field(default_factory=list)
     duplicate: bool = False
     requires_human_review: bool = True
+    notes: str = ""
     created_at: str
     updated_at: str
 

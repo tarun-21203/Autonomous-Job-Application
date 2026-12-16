@@ -242,3 +242,34 @@ def markdown_to_pdf(markdown: str) -> bytes:
     out += (f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
             f"startxref\n{xref}\n%%EOF\n").encode()
     return bytes(out)
+
+
+def interview_prep_markdown(profile: CandidateProfile, application: ApplicationRecord) -> str:
+    job = application.job
+    rec = application.resume_recommendation
+    matched = _matched_skills(profile, application)
+    lines = [
+        f"# Interview prep - {job.title} at {job.company}",
+        "",
+        "## Your strongest evidence for this role",
+        "",
+    ]
+    lines.extend(f"- {item}" for item in (rec.evidence_used or profile.achievements[:5]))
+    lines += ["", "## Likely focus areas", ""]
+    lines.extend(f"- Be ready to discuss your experience with {skill}." for skill in matched[:6])
+    if rec.missing_keywords:
+        lines += ["", "## Gaps they may probe (be honest, show a learning plan)", ""]
+        lines.extend(f"- {skill}" for skill in rec.missing_keywords)
+    lines += [
+        "",
+        "## Questions to ask them",
+        "",
+        "- What does success look like in the first 90 days?",
+        "- How is the team structured, and who would I work with most?",
+        "- What are the biggest technical challenges right now?",
+        "",
+        "---",
+        "Generated from your resume evidence and the job posting.",
+        "",
+    ]
+    return "\n".join(lines)

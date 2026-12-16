@@ -11,6 +11,7 @@ from backend.app.schemas.domain import (
 from backend.app.services.export_service import (
     cover_letter_markdown,
     export_filename,
+    interview_prep_markdown,
     markdown_to_docx,
     markdown_to_pdf,
     tailored_resume_markdown,
@@ -58,11 +59,12 @@ def _export(application_id: str, kind: str, fmt: str) -> Response:
     profile = memory_store.get_profile(application.profile_id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile for this application no longer exists.")
-    markdown = (
-        tailored_resume_markdown(profile, application)
-        if kind == "resume"
-        else cover_letter_markdown(profile, application)
-    )
+    if kind == "resume":
+        markdown = tailored_resume_markdown(profile, application)
+    elif kind == "interview-prep":
+        markdown = interview_prep_markdown(profile, application)
+    else:
+        markdown = cover_letter_markdown(profile, application)
     filename = export_filename(application, kind, fmt)
     if fmt == "pdf":
         return Response(
@@ -111,3 +113,57 @@ def export_resume_pdf(application_id: str) -> Response:
 @router.get("/{application_id}/export/cover-letter.pdf")
 def export_cover_letter_pdf(application_id: str) -> Response:
     return _export(application_id, "cover-letter", "pdf")
+
+
+from pydantic import BaseModel
+
+
+class NotesUpdateRequest(BaseModel):
+    notes: str = ""
+
+
+@router.post("/{application_id}/notes")
+def update_notes(application_id: str, request: NotesUpdateRequest) -> dict:
+    try:
+        application = memory_store.update_application_notes(application_id, request.notes)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {"application": application.model_dump(), "message": "Notes saved."}
+
+
+@router.get("/alerts/profiles/{profile_id}")
+def profile_alerts(profile_id: str) -> dict:
+    """Follow-up reminders computed from tracker state."""
+    from datetime import UTC, datetime, timedelta
+
+    if memory_store.get_profile(profile_id) is None:
+        raise HTTPException(status_code=404, detail=f"Unknown profile_id: {profile_id}")
+    now = datetime.now(UTC)
+    alerts: list[dict] = []
+    for app in memory_store.list_applications(profile_id):
+        try:
+            updated = datetime.fromisoformat(app.updated_at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        age_days = (now - updated).days
+        if app.status == "applied" and age_days >= 7:
+            alerts.append({
+                "type": "follow_up", "application_id": app.application_id,
+                "message": f"No update from {app.job.company} in {age_days} days. Consider a polite follow-up.",
+            })
+        elif app.status == "interviewing":
+            alerts.append({
+                "type": "interview", "application_id": app.application_id,
+                "message": f"Interview stage at {app.job.company}. Download your interview prep.",
+            })
+        elif app.status == "evaluated" and app.recommendation == "apply":
+            alerts.append({
+                "type": "ready", "application_id": app.application_id,
+                "message": f"{app.job.title} at {app.job.company} is a strong fit and not yet approved.",
+            })
+    return {"profile_id": profile_id, "alerts": alerts}
+
+
+@router.get("/{application_id}/export/interview-prep.md")
+def export_interview_prep(application_id: str) -> Response:
+    return _export(application_id, "interview-prep", "md")

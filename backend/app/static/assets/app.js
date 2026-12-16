@@ -43,6 +43,8 @@ function cacheNodes() {
   nodes.trackerList = document.getElementById("tracker-list");
   nodes.trackerCount = document.getElementById("tracker-count");
   nodes.deleteDataBtn = document.getElementById("delete-data-btn");
+  nodes.alertsList = document.getElementById("alerts-list");
+  nodes.exportDataLink = document.getElementById("export-data-link");
 }
 
 function bindEvents() {
@@ -54,6 +56,7 @@ function bindEvents() {
   nodes.newSearchBtn?.addEventListener("click", handleNewSearch);
   nodes.newResumeBtn?.addEventListener("click", handleNewResume);
   nodes.trackerList?.addEventListener("change", handleTrackerStatus);
+  nodes.trackerList?.addEventListener("click", handleTrackerNotes);
   nodes.deleteDataBtn?.addEventListener("click", handleDeleteData);
 }
 
@@ -836,6 +839,40 @@ async function loadApplications() {
     state.applications = [];
   }
   renderTracker();
+  loadAlerts();
+}
+
+async function loadAlerts() {
+  if (!nodes.alertsList) return;
+  if (nodes.exportDataLink && state.profileId) {
+    nodes.exportDataLink.href = `/resumes/${encodeURIComponent(state.profileId)}/export.json`;
+  }
+  if (!state.profileId) { nodes.alertsList.innerHTML = ""; return; }
+  try {
+    const data = await apiFetch(`/applications/alerts/profiles/${encodeURIComponent(state.profileId)}`);
+    const alerts = data.alerts || [];
+    nodes.alertsList.innerHTML = alerts.length
+      ? `<ul class="bullet-list">${alerts.map((a) => `<li>${escapeHtml(a.message)}</li>`).join("")}</ul>`
+      : "";
+  } catch {
+    nodes.alertsList.innerHTML = "";
+  }
+}
+
+async function handleTrackerNotes(event) {
+  const button = event.target.closest("button[data-save-notes]");
+  if (!button) return;
+  const input = nodes.trackerList.querySelector(`input[data-notes-for="${button.dataset.saveNotes}"]`);
+  try {
+    await apiFetch(`/applications/${encodeURIComponent(button.dataset.saveNotes)}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: input?.value || "" }),
+    });
+    showToast("Notes saved.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
 const TRACKER_STATUSES = ["evaluated", "approved", "tailored", "applied", "interviewing", "offer", "rejected", "skipped", "archived"];
@@ -862,7 +899,12 @@ function renderTracker() {
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/resume.docx">Resume DOCX</a>
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/resume.pdf">Resume PDF</a>
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/cover-letter.docx">Cover letter</a>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/interview-prep.md">Interview prep</a>
         ${safeUrl(app.job.url) ? `<a class="btn btn-secondary" href="${escapeHtml(safeUrl(app.job.url))}" target="_blank" rel="noreferrer">Posting</a>` : ""}
+      </div>
+      <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+        <input type="text" placeholder="Notes (recruiter, dates, next step)" value="${escapeHtml(app.notes || "")}" data-notes-for="${escapeHtml(app.application_id)}" style="flex:1;">
+        <button class="btn btn-secondary" type="button" data-save-notes="${escapeHtml(app.application_id)}">Save notes</button>
       </div>
     </div>`).join("");
 }

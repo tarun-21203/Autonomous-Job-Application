@@ -533,6 +533,18 @@ class MemoryStore:
 
         return self._application_from_row(updated_row)
 
+    def update_application_notes(self, application_id: str, notes: str) -> ApplicationRecord:
+        with get_connection(self.database_path) as connection:
+            cursor = connection.execute(
+                "UPDATE applications SET notes = ?, updated_at = ? WHERE application_id = ?",
+                (notes, _utc_now(), application_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError(f"Unknown application_id: {application_id}")
+        application = self.get_application(application_id)
+        assert application is not None
+        return application
+
     def create_execution_task(
         self,
         application_id: str,
@@ -766,6 +778,7 @@ class MemoryStore:
                 for item in self._load(row["skill_recommendations_json"])
             ],
             duplicate=bool(row["duplicate"]),
+            notes=row["notes"] or "",
             requires_human_review=bool(row["requires_human_review"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
