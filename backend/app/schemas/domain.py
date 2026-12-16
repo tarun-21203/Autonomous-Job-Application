@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 RecommendationType = Literal["apply", "review", "skip"]
 PriorityType = Literal["high", "medium", "low"]
-SearchSourceType = Literal["mock", "remoteok", "linkedin", "greenhouse", "lever", "serpapi"]
+SearchSourceType = Literal["mock", "remoteok", "greenhouse", "lever", "serpapi"]
 ExecutionType = Literal["manual_browser", "email_draft", "api_stub"]
 ExecutionStatus = Literal[
     "approval_required",

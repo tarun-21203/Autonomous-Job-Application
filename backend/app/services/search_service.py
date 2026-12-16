@@ -14,7 +14,6 @@ from backend.app.services.job_sources import (
     FetchResult,
     GreenhouseJobSource,
     LeverJobSource,
-    LinkedInJobSource,
     JobSourceError,
     MockJobSource,
     RemoteOKJobSource,
@@ -35,7 +34,6 @@ class SearchService:
         self.providers = {
             "mock": MockJobSource(),
             "remoteok": RemoteOKJobSource(),
-            "linkedin": LinkedInJobSource(),
             "greenhouse": GreenhouseJobSource(),
             "lever": LeverJobSource(),
             "serpapi": SerpApiJobSource(),

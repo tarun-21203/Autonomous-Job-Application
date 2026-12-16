@@ -2,11 +2,11 @@
 
 ## Introduction
 
-The Autonomous Job Application Agent is an intelligent platform that helps job seekers discover, evaluate, and apply to roles with human oversight. Built with **FastAPI**, lightweight agent modules, and optional semantic memory (FAISS), the system automates research, scoring, and resume-tailoring while requiring human approval before any external submission.
+The Autonomous Job Application Agent is an intelligent platform that helps job seekers discover and evaluate roles with human oversight. Built with **FastAPI** and lightweight agent modules, the system automates research, scoring, and evidence-based resume tailoring. It does **not** submit applications: execution handlers are dry-run stubs, and a human must confirm any submission made outside the app.
 
 ## Background
 
-Job search is noisy and time-consuming. Applicants often face repetitive research, poor matching, and manual tailoring of documents. This project combines deterministic agents, retrieval-augmented evidence, and semantic ranking to speed up discovery and increase application quality — while keeping a human in control of final actions.
+Job search is noisy and time-consuming. Applicants often face repetitive research, poor matching, and manual tailoring of documents. This project combines deterministic agents, evidence retrieval from the candidate's own resume, and transparent fit scoring to speed up discovery — while keeping a human in control of final actions.
 
 ## Key Features
 
@@ -15,17 +15,16 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 - **Resume Upload & Parsing** – Accepts common resume formats and extracts achievements and skills for downstream scoring.
 - **Job Research & Normalization** – `ResearchAgent` normalizes job postings from pluggable sources for consistent scoring.
 - **Scoring Workflow** – `ScoringAgent` ranks and classifies jobs (e.g., `apply`, `review`, `skip`) with transparent rationale.
-- **Resume Tailoring** – `WritingAgent` and `ResumeCoachAgent` suggest role-specific resume lines and cover-letter guidance.
+- **Resume Tailoring** – `WritingAgent` and `ResumeCoachAgent` surface existing resume evidence for matching skills and flag missing skills as gaps. They do not invent experience.
 - **Human-in-the-Loop Orchestration** – `SupervisorAgent` enforces approval checkpoints before irreversible steps.
 - **Safe Execution Queue** – Controlled execution modes (dry-run stubs) plus explicit confirmation prevent accidental submission.
 - **Persistence** – Default SQLite persistence for profiles, jobs, search runs and audit history.
 
-### AI-Powered Enhancements
+### Ranking and Evidence
 
-- **Semantic Ranking (FAISS)** – Per-profile FAISS indexes enable semantic job matching when enabled.
-- **Hashed Embedder** – Lightweight deterministic embedder for offline or dependency-light setups.
-- **RAG Evidence Retrieval** – Extracts resume evidence lines that overlap job requirements to justify recommendations.
-- **Hybrid Ranking** – Combines semantic similarity and fit scores to produce better, explainable results.
+- **Keyword-Vector Ranking (FAISS)** – Per-profile FAISS indexes rank jobs by hashed keyword similarity. This is deterministic keyword matching, **not** embedding-based semantic search.
+- **Evidence Retrieval** – Extracts resume lines that actually mention a required or preferred skill. Unrelated achievements are not presented as evidence.
+- **Hybrid Ranking** – Combines keyword similarity with explicit fit scores so results stay explainable.
 
 ## Implementation
 
@@ -33,13 +32,13 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 
 - The `rag_service` identifies candidate resume lines that overlap required and preferred skills from the job posting. This yields concise evidence used by agents to craft targeted resume bullets and explanations.
 
-### 2. Semantic Ranking (FAISS + Hashed Embedder)
+### 2. Keyword-Vector Ranking (FAISS + Hashed Embedder)
 
-- The project ships a `HashedEmbedder` and a `FaissVectorMemory` wrapper. Jobs are indexed per-profile and queries are ranked semantically. When available, FAISS + NumPy provide fast nearest-neighbor lookup.
+- The project ships a `HashedEmbedder` and a `FaissVectorMemory` wrapper. Jobs are indexed per-profile and ranked by hashed keyword overlap, then blended with fit scores. Real embedding-based semantic search is future work, not a current feature.
 
 ### 3. Hybrid Recommendation & Scoring
 
-- Recommendations combine semantic similarity with explicit fit scores (derived from matching skills and role signals). This hybrid approach reduces cold-start issues and keeps recommendations interpretable.
+- Recommendations combine keyword similarity with explicit fit scores derived from alias-aware skill matching, role signals, and normalised location matching.
 
 ## Getting Started
 
@@ -47,7 +46,7 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 
 - **Python** 3.11+
 - **pip** (or similar installer)
-- Optional: **faiss-cpu** and **numpy** for semantic memory
+- **faiss-cpu** and **numpy** are currently required by `requirements.txt` for keyword-vector ranking
 
 ### Environment Setup
 
@@ -113,11 +112,11 @@ API groups (prefixes):
 - **Pydantic** – data models
 - **SQLite** (default) – simple persistence
 
-### Semantic & ML
+### Ranking & Parsing
 
-- **FAISS** (optional) – semantic indexing (`faiss-cpu`)
-- **NumPy** – numerical routines
-- **pypdf** – optional PDF parsing support
+- **FAISS** – hashed keyword-vector index (`faiss-cpu`)
+- **NumPy** – vector routines
+- **pypdf** – PDF resume parsing
 
 ### Frontend
 
@@ -164,7 +163,10 @@ python -m unittest discover -s tests
 
 ## Notes & Roadmap
 
-- Execution handlers are safe stubs by default — no silent submissions.
+- Execution handlers are safe stubs — the app never submits an application.
+- Job sources are mock data, RemoteOK, Greenhouse and Lever public boards, and SerpApi Google Jobs when `SERPAPI_API_KEY` is set. There is no LinkedIn scraping.
+- This is a local, single-user app. It has no authentication or multi-user isolation, so do not expose it to the internet as-is. Resume text is stored in local SQLite for scoring and is not returned by the profile API.
+- Resume uploads are limited to 5 MB by default (`MAX_RESUME_UPLOAD_BYTES`).
 - Future improvements: provider-backed embeddings, Postgres + pgvector, richer job-source integrations, and a polished review dashboard.
 
 ---

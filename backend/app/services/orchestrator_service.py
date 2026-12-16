@@ -51,7 +51,7 @@ class OrchestratorService:
         plan = [
             "plan_goal",
             "search_jobs",
-            "semantic_rank_jobs",
+            "keyword_rank_jobs",
             "build_skill_roadmap",
             "tailor_resume",
             "evaluate_outputs",
@@ -222,7 +222,7 @@ class OrchestratorService:
         job_fit_scores: dict[str, float],
         observations: list[str],
     ) -> list:
-        step = self.run_store.create_step(run_id, "semantic_rank_jobs", {"job_count": len(jobs), "goal": goal})
+        step = self.run_store.create_step(run_id, "keyword_rank_jobs", {"job_count": len(jobs), "goal": goal})
         self.run_store.update_step(step.step_id, status="running", started_at=_utc_now())
 
         ranked_jobs = []
@@ -237,13 +237,13 @@ class OrchestratorService:
                 limit=len(jobs),
             )
             ranking_reflection = (
-                f"Ranked {len(ranked_jobs)} jobs with FAISS semantic memory and fit-score blending."
+                f"Ranked {len(ranked_jobs)} jobs with FAISS hashed-keyword similarity and fit-score blending."
             )
         except VectorMemoryUnavailableError:
             ranking_reflection = "FAISS unavailable, so ranking fell back to fit scores only."
             ranked_jobs = []
         except Exception as error:
-            ranking_reflection = f"Semantic ranking failed with {error}; fell back to fit-score ordering."
+            ranking_reflection = f"Keyword-vector ranking failed with {error}; fell back to fit-score ordering."
             ranked_jobs = []
 
         if not ranked_jobs:
@@ -254,7 +254,7 @@ class OrchestratorService:
                     "semantic_score": float(job_fit_scores.get(job.job_id, 0.0)),
                     "fit_score": job_fit_scores.get(job.job_id),
                     "combined_score": float(job_fit_scores.get(job.job_id, 0.0)),
-                    "reason": "Fallback ranking used current fit scores because semantic memory was unavailable.",
+                    "reason": "Fallback ranking used current fit scores because keyword-vector ranking was unavailable.",
                 }
                 for job in sorted_jobs
             ]
