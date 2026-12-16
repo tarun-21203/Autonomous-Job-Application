@@ -686,16 +686,13 @@ class RemoteOKJobSource:
 class GreenhouseJobSource:
     source_name = "greenhouse"
     base_url = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
+    # Verified live December 2026; override with GREENHOUSE_BOARDS.
     default_boards = [
         "airbnb",
         "coinbase",
         "stripe",
         "datadog",
         "cloudflare",
-        "notion",
-        "plaid",
-        "doordash",
-        "canva",
         "robinhood",
     ]
 
@@ -774,15 +771,11 @@ class GreenhouseJobSource:
 class LeverJobSource:
     source_name = "lever"
     base_url = "https://api.lever.co/v0/postings/{company}?mode=json"
+    # Verified live December 2026; override with LEVER_COMPANIES.
     default_companies = [
-        "figma",
-        "netlify",
-        "sourcegraph",
-        "asanacareers",
-        "improbable",
-        "discord",
-        "scaleai",
-        "robinhood",
+        "pointclickcare",
+        "getmaple",
+        "rai",
     ]
 
     @property
