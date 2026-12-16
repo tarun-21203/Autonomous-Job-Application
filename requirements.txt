@@ -1,7 +1,8 @@
 # Pinned to versions verified with the test suite on Python 3.12.
 faiss-cpu==1.16.1
 fastapi==0.168.1
-numpy==2.5.5
+numpy==2.5.5; python_version >= "3.12"
+numpy==2.3.5; python_version < "3.12"
 pydantic==2.14.4
 pypdf==7.4.0
 python-multipart==0.0.34
