@@ -333,8 +333,9 @@ class MemoryStore:
                 """
                 INSERT INTO jobs (
                     fingerprint, job_id, title, company, description, location, source, url,
-                    required_skills_json, preferred_skills_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    required_skills_json, preferred_skills_json,
+                    salary_min, salary_max, salary_currency, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(fingerprint) DO UPDATE SET
                     job_id=excluded.job_id,
                     title=excluded.title,
@@ -345,6 +346,9 @@ class MemoryStore:
                     url=excluded.url,
                     required_skills_json=excluded.required_skills_json,
                     preferred_skills_json=excluded.preferred_skills_json,
+                    salary_min=excluded.salary_min,
+                    salary_max=excluded.salary_max,
+                    salary_currency=excluded.salary_currency,
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -358,6 +362,9 @@ class MemoryStore:
                     job.url,
                     self._dump(job.required_skills),
                     self._dump(job.preferred_skills),
+                    job.salary_min,
+                    job.salary_max,
+                    job.salary_currency,
                     timestamp,
                     timestamp,
                 ),
@@ -707,6 +714,9 @@ class MemoryStore:
                 url=row["url"],
                 required_skills=self._load(row["required_skills_json"]),
                 preferred_skills=self._load(row["preferred_skills_json"]),
+                salary_min=row["salary_min"],
+                salary_max=row["salary_max"],
+                salary_currency=row["salary_currency"],
             ),
             recommendation=row["recommendation"],
             status=row["status"],

@@ -1,7 +1,8 @@
-fastapi>=0.116.0
-faiss-cpu>=1.8.0
-numpy>=1.26.0
-pydantic>=2.8.0
-pypdf>=5.0.0
-python-multipart>=0.0.9
-uvicorn>=0.35.0
+# Pinned to versions verified with the test suite on Python 3.12.
+faiss-cpu==1.16.1
+fastapi==0.168.1
+numpy==2.5.5
+pydantic==2.14.4
+pypdf==7.4.0
+python-multipart==0.0.34
+uvicorn==0.57.0

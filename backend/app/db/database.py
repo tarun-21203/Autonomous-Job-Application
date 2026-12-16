@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     url TEXT,
     required_skills_json TEXT NOT NULL,
     preferred_skills_json TEXT NOT NULL,
+    salary_min INTEGER,
+    salary_max INTEGER,
+    salary_currency TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -157,6 +160,14 @@ def initialize_database(database_path: Path) -> None:
     connection = sqlite3.connect(database_path)
     try:
         connection.executescript(SCHEMA)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(jobs)")}
+        for column, kind in (
+            ("salary_min", "INTEGER"),
+            ("salary_max", "INTEGER"),
+            ("salary_currency", "TEXT"),
+        ):
+            if column not in columns:
+                connection.execute(f"ALTER TABLE jobs ADD COLUMN {column} {kind}")
         connection.commit()
     finally:
         connection.close()
