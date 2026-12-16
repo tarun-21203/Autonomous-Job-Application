@@ -103,6 +103,41 @@ class MemoryStore:
             achievements=self._load(row["achievements_json"]),
         )
 
+    def delete_profile(self, profile_id: str) -> bool:
+        """Delete a profile and everything derived from it."""
+        with get_connection(self.database_path) as connection:
+            if connection.execute(
+                "SELECT 1 FROM profiles WHERE profile_id = ?", (profile_id,)
+            ).fetchone() is None:
+                return False
+            connection.execute(
+                """DELETE FROM execution_events WHERE task_id IN
+                   (SELECT task_id FROM execution_tasks WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM execution_tasks WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM application_events WHERE application_id IN
+                   (SELECT application_id FROM applications WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM applications WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM search_runs WHERE search_id IN
+                   (SELECT search_id FROM saved_searches WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM saved_searches WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM orchestrator_steps WHERE run_id IN
+                   (SELECT run_id FROM orchestrator_runs WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM orchestrator_runs WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                "DELETE FROM profiles WHERE profile_id = ?", (profile_id,))
+        return True
+
     def save_search(self, search: SavedSearch) -> SavedSearch:
         with get_connection(self.database_path) as connection:
             connection.execute(

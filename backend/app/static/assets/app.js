@@ -6,6 +6,7 @@ const state = {
   selectedJobId: "",
   jobsDisplayCount: 10, // Track how many jobs to display
   totalJobsAvailable: 0, // Track total jobs
+  applications: [],
 };
 
 const nodes = {};
@@ -39,6 +40,9 @@ function cacheNodes() {
   nodes.jobsCount = document.getElementById("jobs-count");
   nodes.newSearchBtn = document.getElementById("new-search-btn");
   nodes.newResumeBtn = document.getElementById("new-resume-btn");
+  nodes.trackerList = document.getElementById("tracker-list");
+  nodes.trackerCount = document.getElementById("tracker-count");
+  nodes.deleteDataBtn = document.getElementById("delete-data-btn");
 }
 
 function bindEvents() {
@@ -49,6 +53,8 @@ function bindEvents() {
   nodes.loadMoreBtn?.addEventListener("click", handleLoadMore);
   nodes.newSearchBtn?.addEventListener("click", handleNewSearch);
   nodes.newResumeBtn?.addEventListener("click", handleNewResume);
+  nodes.trackerList?.addEventListener("change", handleTrackerStatus);
+  nodes.deleteDataBtn?.addEventListener("click", handleDeleteData);
 }
 
 async function bootstrap() {
@@ -60,6 +66,7 @@ async function bootstrap() {
   try {
     await loadProfile();
     await loadRuns();
+    await loadApplications();
     renderPhases();
   } catch (error) {
     state.profileId = "";
@@ -201,6 +208,7 @@ async function handleTargetSubmit(event) {
     renderAll();
     renderPhases();
     await loadRuns();
+    await loadApplications();
   } catch (error) {
     showToast(error.message, "error");
   }
@@ -235,6 +243,7 @@ function handleLoadMore(event) {
   state.jobsDisplayCount += 10;
   renderJobs();
   renderLoadMoreButton();
+  renderTracker();
 }
 
 function handleNewSearch() {
@@ -458,7 +467,7 @@ function renderJobs() {
             </span>
           </div>
           <h4>${escapeHtml(item.job.title)}</h4>
-          <div class="job-card-meta">${escapeHtml(item.job.company)} • ${escapeHtml(item.job.location || "Remote")}</div>
+          <div class="job-card-meta">${escapeHtml(item.job.company)} • ${escapeHtml(item.job.location || "Remote")}${salaryLabel(item.job)}${postedLabel(item.job)}</div>
           <div class="job-scores">
             <div class="job-score-item">
               <div class="job-score-label">Fit Score</div>
@@ -551,7 +560,11 @@ function renderJobDetail() {
         </div>
       ` : ""}
 
-      ${job.url ? `<a class="btn btn-primary btn-full" href="${escapeHtml(job.url)}" target="_blank" rel="noreferrer" style="margin-top: 1rem;">View Full Job Posting →</a>` : ""}
+      ${safeUrl(job.url) ? `<a class="btn btn-primary btn-full" href="${escapeHtml(safeUrl(job.url))}" target="_blank" rel="noreferrer" style="margin-top: 1rem;">View Full Job Posting →</a>` : ""}
+      ${evaluation?.application_id ? `<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(evaluation.application_id)}/export/resume.docx">Tailored resume (DOCX)</a>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(evaluation.application_id)}/export/cover-letter.docx">Cover letter (DOCX)</a>
+      </div>` : ""}
     </div>
   `;
 }
@@ -785,4 +798,105 @@ function showToast(message, kind = "info") {
   toast.textContent = message;
   nodes.toastStack.appendChild(toast);
   setTimeout(() => toast.remove(), 4000);
+}
+
+
+function safeUrl(url) {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function salaryLabel(job) {
+  if (!job.salary_min && !job.salary_max) return "";
+  const fmt = (n) => `$${Math.round(n / 1000)}K`;
+  const range = job.salary_min && job.salary_max && job.salary_min !== job.salary_max
+    ? `${fmt(job.salary_min)}-${fmt(job.salary_max)}`
+    : fmt(job.salary_max || job.salary_min);
+  return ` • ${range}${job.salary_currency ? " " + escapeHtml(job.salary_currency) : ""}`;
+}
+
+function postedLabel(job) {
+  if (!job.posted_at) return "";
+  const date = new Date(job.posted_at);
+  return Number.isNaN(date.getTime()) ? "" : ` • ${escapeHtml(formatDate(job.posted_at))}`;
+}
+
+async function loadApplications() {
+  if (!state.profileId) { state.applications = []; renderTracker(); return; }
+  try {
+    const data = await apiFetch(`/applications/profiles/${encodeURIComponent(state.profileId)}`);
+    state.applications = data.applications || [];
+  } catch {
+    state.applications = [];
+  }
+  renderTracker();
+}
+
+const TRACKER_STATUSES = ["evaluated", "approved", "tailored", "applied", "interviewing", "offer", "rejected", "skipped", "archived"];
+
+function renderTracker() {
+  if (!nodes.trackerList) return;
+  if (nodes.trackerCount) {
+    nodes.trackerCount.textContent = `${state.applications.length} applications`;
+  }
+  if (!state.applications.length) {
+    nodes.trackerList.innerHTML = `<div class="empty-state"><p>No tracked applications yet. Run a search to start.</p></div>`;
+    return;
+  }
+  nodes.trackerList.innerHTML = state.applications.map((app) => `
+    <div class="job-card" style="cursor:default;">
+      <h4>${escapeHtml(app.job.title)}</h4>
+      <div class="job-card-meta">${escapeHtml(app.job.company)} • ${escapeHtml(app.job.location || "Remote")}${salaryLabel(app.job)}${postedLabel(app.job)} • Fit ${Math.round(app.fit_score)}%</div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;align-items:center;">
+        <label class="subtle compact">Status
+          <select data-application-id="${escapeHtml(app.application_id)}">
+            ${TRACKER_STATUSES.map((s) => `<option value="${s}" ${s === app.status ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </label>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/resume.docx">Resume DOCX</a>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/cover-letter.docx">Cover letter</a>
+        ${safeUrl(app.job.url) ? `<a class="btn btn-secondary" href="${escapeHtml(safeUrl(app.job.url))}" target="_blank" rel="noreferrer">Posting</a>` : ""}
+      </div>
+    </div>`).join("");
+}
+
+async function handleTrackerStatus(event) {
+  const select = event.target.closest("select[data-application-id]");
+  if (!select) return;
+  try {
+    await apiFetch(`/applications/${encodeURIComponent(select.dataset.applicationId)}/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: select.value }),
+    });
+    showToast(`Moved to ${select.value}.`, "success");
+    await loadApplications();
+  } catch (error) {
+    showToast(error.message, "error");
+    await loadApplications();
+  }
+}
+
+async function handleDeleteData() {
+  if (!state.profileId) { showToast("No profile loaded.", "error"); return; }
+  if (!window.confirm("Delete your profile, resume, searches, and tracked applications from this machine?")) return;
+  try {
+    await apiFetch(`/resumes/${encodeURIComponent(state.profileId)}`, { method: "DELETE" });
+    state.profileId = "";
+    state.profile = null;
+    state.runs = [];
+    state.activeRun = null;
+    state.applications = [];
+    localStorage.removeItem("aja_profile_id");
+    renderAll();
+    renderPhases();
+    showToast("Your data was deleted.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }

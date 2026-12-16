@@ -248,3 +248,20 @@ class ExportTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(docx)) as archive:
             self.assertIn("word/document.xml", archive.namelist())
             self.assertIn(b"Acme", archive.read("word/document.xml"))
+
+
+class DeleteProfileTests(unittest.TestCase):
+    def test_delete_profile_removes_everything(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from backend.app.schemas.domain import CandidateProfile
+        from backend.app.services.memory_store import MemoryStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MemoryStore(Path(tmp) / "test.db")
+            store.save_profile(CandidateProfile(
+                profile_id="p1", name="Jane", resume_text="Python developer"))
+            self.assertTrue(store.delete_profile("p1"))
+            self.assertIsNone(store.get_profile("p1"))
+            self.assertFalse(store.delete_profile("p1"))
