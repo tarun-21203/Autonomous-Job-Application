@@ -563,6 +563,7 @@ function renderJobDetail() {
       ${safeUrl(job.url) ? `<a class="btn btn-primary btn-full" href="${escapeHtml(safeUrl(job.url))}" target="_blank" rel="noreferrer" style="margin-top: 1rem;">View Full Job Posting →</a>` : ""}
       ${evaluation?.application_id ? `<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(evaluation.application_id)}/export/resume.docx">Tailored resume (DOCX)</a>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(evaluation.application_id)}/export/resume.pdf">Resume PDF</a>
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(evaluation.application_id)}/export/cover-letter.docx">Cover letter (DOCX)</a>
       </div>` : ""}
     </div>
@@ -859,6 +860,7 @@ function renderTracker() {
           </select>
         </label>
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/resume.docx">Resume DOCX</a>
+        <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/resume.pdf">Resume PDF</a>
         <a class="btn btn-secondary" href="/applications/${encodeURIComponent(app.application_id)}/export/cover-letter.docx">Cover letter</a>
         ${safeUrl(app.job.url) ? `<a class="btn btn-secondary" href="${escapeHtml(safeUrl(app.job.url))}" target="_blank" rel="noreferrer">Posting</a>` : ""}
       </div>

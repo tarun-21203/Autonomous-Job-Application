@@ -265,3 +265,18 @@ class DeleteProfileTests(unittest.TestCase):
             self.assertTrue(store.delete_profile("p1"))
             self.assertIsNone(store.get_profile("p1"))
             self.assertFalse(store.delete_profile("p1"))
+
+
+class PdfExportTests(unittest.TestCase):
+    def test_pdf_and_preserved_resume(self) -> None:
+        from backend.app.services.export_service import markdown_to_pdf, tailored_resume_markdown
+
+        profile, application = ExportTests()._fixtures()
+        profile.resume_text = "Jane Candidate\nOriginal history line with Python."
+        text = tailored_resume_markdown(profile, application)
+        self.assertIn("Full original resume", text)
+        self.assertIn("Original history line", text)
+        pdf = markdown_to_pdf(text)
+        self.assertTrue(pdf.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Jane Candidate", pdf)
+        self.assertIn(b"%%EOF", pdf)

@@ -12,6 +12,7 @@ from backend.app.services.export_service import (
     cover_letter_markdown,
     export_filename,
     markdown_to_docx,
+    markdown_to_pdf,
     tailored_resume_markdown,
 )
 from backend.app.services.memory_store import InvalidStatusTransitionError, memory_store
@@ -63,6 +64,12 @@ def _export(application_id: str, kind: str, fmt: str) -> Response:
         else cover_letter_markdown(profile, application)
     )
     filename = export_filename(application, kind, fmt)
+    if fmt == "pdf":
+        return Response(
+            content=markdown_to_pdf(markdown),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     if fmt == "docx":
         return Response(
             content=markdown_to_docx(markdown),
@@ -94,3 +101,13 @@ def export_cover_letter_docx(application_id: str) -> Response:
 @router.get("/{application_id}/export/cover-letter.md")
 def export_cover_letter_markdown(application_id: str) -> Response:
     return _export(application_id, "cover-letter", "md")
+
+
+@router.get("/{application_id}/export/resume.pdf")
+def export_resume_pdf(application_id: str) -> Response:
+    return _export(application_id, "resume", "pdf")
+
+
+@router.get("/{application_id}/export/cover-letter.pdf")
+def export_cover_letter_pdf(application_id: str) -> Response:
+    return _export(application_id, "cover-letter", "pdf")
