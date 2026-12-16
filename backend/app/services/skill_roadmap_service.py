@@ -9,19 +9,22 @@ from backend.app.schemas.domain import (
     SkillRoadmap,
     SkillRoadmapStep,
 )
+from backend.app.services.skills import normalize_skill, skill_key
 
 
 class SkillRoadmapService:
     def build(self, profile: CandidateProfile, jobs: list[JobPosting]) -> SkillRoadmap:
-        owned = {skill.lower() for skill in profile.skills}
+        owned = {skill_key(skill) for skill in profile.skills}
         weighted_gaps: dict[str, int] = defaultdict(int)
 
         for job in jobs:
-            for skill in job.required_skills:
-                if skill.lower() not in owned:
+            for raw_skill in job.required_skills:
+                skill = normalize_skill(raw_skill)
+                if skill and skill_key(skill) not in owned:
                     weighted_gaps[skill] += 3
-            for skill in job.preferred_skills:
-                if skill.lower() not in owned:
+            for raw_skill in job.preferred_skills:
+                skill = normalize_skill(raw_skill)
+                if skill and skill_key(skill) not in owned:
                     weighted_gaps[skill] += 1
 
         ranked_gaps = sorted(weighted_gaps.items(), key=lambda item: item[1], reverse=True)[:5]

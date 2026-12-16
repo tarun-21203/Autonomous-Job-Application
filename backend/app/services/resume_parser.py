@@ -7,30 +7,7 @@ from xml.etree import ElementTree
 from uuid import uuid4
 
 from backend.app.schemas.domain import CandidateProfile
-
-
-KNOWN_SKILLS = {
-    "python",
-    "sql",
-    "javascript",
-    "typescript",
-    "react",
-    "fastapi",
-    "django",
-    "node",
-    "aws",
-    "docker",
-    "kubernetes",
-    "airflow",
-    "pandas",
-    "machine learning",
-    "llms",
-    "rag",
-    "langchain",
-    "langgraph",
-    "postgres",
-    "git",
-}
+from backend.app.services.skills import detect_skills
 
 
 class ResumeParsingError(ValueError):
@@ -70,8 +47,7 @@ def extract_resume_text(filename: str | None, content: bytes) -> str:
 
 
 def infer_skills(resume_text: str) -> list[str]:
-    lowered = resume_text.lower()
-    return sorted(skill for skill in KNOWN_SKILLS if skill in lowered)
+    return detect_skills(resume_text)
 
 
 def infer_achievements(resume_text: str) -> list[str]:

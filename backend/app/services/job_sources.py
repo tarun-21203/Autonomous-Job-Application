@@ -8,6 +8,7 @@ from urllib import error, parse, request
 
 from backend.app.core.config import settings
 from backend.app.schemas.domain import JobPosting, SavedSearch
+from backend.app.services.skills import SKILL_ALIASES, detect_skills, normalize_skills, text_contains_skill
 
 
 class JobSourceError(RuntimeError):
@@ -33,38 +34,7 @@ class QueryVariant:
     label: str
 
 
-SKILL_VOCAB = [
-    "Python",
-    "Java",
-    "JavaScript",
-    "TypeScript",
-    "Go",
-    "Rust",
-    "C#",
-    "C++",
-    "SQL",
-    "PostgreSQL",
-    "MySQL",
-    "FastAPI",
-    "Django",
-    "Flask",
-    "Node.js",
-    "React",
-    "Angular",
-    "Vue",
-    "Kubernetes",
-    "Docker",
-    "AWS",
-    "Azure",
-    "GCP",
-    "Terraform",
-    "Kafka",
-    "Spark",
-    "Redis",
-    "GraphQL",
-    "Machine Learning",
-    "PyTorch",
-]
+SKILL_VOCAB = list(SKILL_ALIASES)
 
 ROLE_ALIASES = {
     "backend developer": "Backend Engineer",
@@ -282,8 +252,12 @@ def _job_relevance(job: JobPosting, search: SavedSearch) -> float:
         keyword_hits = sum(1 for keyword in keywords if keyword.lower() in haystack)
         score += min(18.0, keyword_hits * 5.0)
 
-    required_hits = sum(1 for skill in search.required_skills if skill.lower() in haystack)
-    preferred_hits = sum(1 for skill in search.preferred_skills if skill.lower() in haystack)
+    required_hits = sum(
+        1 for skill in normalize_skills(search.required_skills) if text_contains_skill(haystack, skill)
+    )
+    preferred_hits = sum(
+        1 for skill in normalize_skills(search.preferred_skills) if text_contains_skill(haystack, skill)
+    )
     score += min(24.0, required_hits * 7.0)
     score += min(12.0, preferred_hits * 4.0)
 
@@ -337,8 +311,7 @@ def _rank_jobs_for_search(jobs: list[JobPosting], search: SavedSearch, limit: in
 
 
 def _infer_skills(text: str) -> list[str]:
-    lower_text = text.lower()
-    return [skill for skill in SKILL_VOCAB if skill.lower() in lower_text][:10]
+    return detect_skills(text)[:10]
 
 
 def _build_haystack(job: JobPosting) -> str:
