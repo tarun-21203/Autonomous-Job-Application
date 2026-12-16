@@ -43,6 +43,7 @@ class JobPosting(BaseModel):
     salary_min: int | None = None
     salary_max: int | None = None
     salary_currency: str | None = None
+    posted_at: str | None = None
 
 
 class CandidateProfile(BaseModel):

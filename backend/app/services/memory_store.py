@@ -103,6 +103,41 @@ class MemoryStore:
             achievements=self._load(row["achievements_json"]),
         )
 
+    def delete_profile(self, profile_id: str) -> bool:
+        """Delete a profile and everything derived from it."""
+        with get_connection(self.database_path) as connection:
+            if connection.execute(
+                "SELECT 1 FROM profiles WHERE profile_id = ?", (profile_id,)
+            ).fetchone() is None:
+                return False
+            connection.execute(
+                """DELETE FROM execution_events WHERE task_id IN
+                   (SELECT task_id FROM execution_tasks WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM execution_tasks WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM application_events WHERE application_id IN
+                   (SELECT application_id FROM applications WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM applications WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM search_runs WHERE search_id IN
+                   (SELECT search_id FROM saved_searches WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM saved_searches WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                """DELETE FROM orchestrator_steps WHERE run_id IN
+                   (SELECT run_id FROM orchestrator_runs WHERE profile_id = ?)""",
+                (profile_id,))
+            connection.execute(
+                "DELETE FROM orchestrator_runs WHERE profile_id = ?", (profile_id,))
+            connection.execute(
+                "DELETE FROM profiles WHERE profile_id = ?", (profile_id,))
+        return True
+
     def save_search(self, search: SavedSearch) -> SavedSearch:
         with get_connection(self.database_path) as connection:
             connection.execute(
@@ -334,8 +369,8 @@ class MemoryStore:
                 INSERT INTO jobs (
                     fingerprint, job_id, title, company, description, location, source, url,
                     required_skills_json, preferred_skills_json,
-                    salary_min, salary_max, salary_currency, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    salary_min, salary_max, salary_currency, posted_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(fingerprint) DO UPDATE SET
                     job_id=excluded.job_id,
                     title=excluded.title,
@@ -349,6 +384,7 @@ class MemoryStore:
                     salary_min=excluded.salary_min,
                     salary_max=excluded.salary_max,
                     salary_currency=excluded.salary_currency,
+                    posted_at=excluded.posted_at,
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -365,6 +401,7 @@ class MemoryStore:
                     job.salary_min,
                     job.salary_max,
                     job.salary_currency,
+                    job.posted_at,
                     timestamp,
                     timestamp,
                 ),
@@ -717,6 +754,7 @@ class MemoryStore:
                 salary_min=row["salary_min"],
                 salary_max=row["salary_max"],
                 salary_currency=row["salary_currency"],
+                posted_at=row["posted_at"],
             ),
             recommendation=row["recommendation"],
             status=row["status"],

@@ -88,7 +88,15 @@ class SearchService:
             jobs.extend(result.jobs)
             warnings.extend(result.warnings)
 
+        known_job_ids = {
+            app.job.job_id for app in self.store.list_applications(search.profile_id)
+        }
         unique_jobs = list(self._dedupe(jobs))[:limit]
+        new_jobs = [job for job in unique_jobs if job.job_id not in known_job_ids]
+        if new_jobs and known_job_ids:
+            warnings.append(
+                f"{len(new_jobs)} new matching job(s) since your last search."
+            )
         for job in unique_jobs:
             self.store.save_job(job)
 

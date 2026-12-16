@@ -1,0 +1,11 @@
+Jane Candidate
+Backend Engineer, Toronto
+
+Experience
+- Built Python and FastAPI services handling 2M requests per day
+- Designed PostgreSQL schemas and Redis caching for a payments platform
+- Shipped Docker containers to AWS with CI/CD pipelines
+- Wrote Pytest suites covering API and database layers
+
+Skills
+Python, Java, FastAPI, Spring Boot, PostgreSQL, Node.js, Docker, AWS, Git

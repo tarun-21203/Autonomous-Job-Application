@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
 
 from backend.app.schemas.domain import (
     ApplicationListResponse,
     ApplicationStatusUpdateRequest,
     ApplicationStatusUpdateResponse,
+)
+from backend.app.services.export_service import (
+    cover_letter_markdown,
+    export_filename,
+    markdown_to_docx,
+    tailored_resume_markdown,
 )
 from backend.app.services.memory_store import InvalidStatusTransitionError, memory_store
 
@@ -41,3 +48,49 @@ def update_application_status(
         application=application,
         message=f"Application {application_id} moved to {request.status}.",
     )
+
+
+def _export(application_id: str, kind: str, fmt: str) -> Response:
+    application = memory_store.get_application(application_id)
+    if application is None:
+        raise HTTPException(status_code=404, detail=f"Unknown application_id: {application_id}")
+    profile = memory_store.get_profile(application.profile_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile for this application no longer exists.")
+    markdown = (
+        tailored_resume_markdown(profile, application)
+        if kind == "resume"
+        else cover_letter_markdown(profile, application)
+    )
+    filename = export_filename(application, kind, fmt)
+    if fmt == "docx":
+        return Response(
+            content=markdown_to_docx(markdown),
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return Response(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{application_id}/export/resume.docx")
+def export_resume_docx(application_id: str) -> Response:
+    return _export(application_id, "resume", "docx")
+
+
+@router.get("/{application_id}/export/resume.md")
+def export_resume_markdown(application_id: str) -> Response:
+    return _export(application_id, "resume", "md")
+
+
+@router.get("/{application_id}/export/cover-letter.docx")
+def export_cover_letter_docx(application_id: str) -> Response:
+    return _export(application_id, "cover-letter", "docx")
+
+
+@router.get("/{application_id}/export/cover-letter.md")
+def export_cover_letter_markdown(application_id: str) -> Response:
+    return _export(application_id, "cover-letter", "md")

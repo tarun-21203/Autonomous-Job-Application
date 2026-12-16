@@ -24,8 +24,7 @@
           <div id="health-pill" class="pill">Checking backend</div>
         </div>
       </div>
-      <p class="brand-sub">Upload your resume, define your target role profile, and review live openings with tailored
-        improvement guidance.</p>
+      <p class="brand-sub">Find, score, and prepare applications from your own resume evidence. You approve every step and submit yourself.</p>
     </div>
 
     <nav class="topbar-controls" aria-label="Topbar controls">
@@ -151,6 +150,17 @@
         </article>
       </div>
 
+      <article class="panel">
+        <div class="section-header">
+          <div>
+            <h3>Application Tracker</h3>
+            <p class="subtle compact">Approve, track, and download a tailored resume or cover letter for each role.</p>
+          </div>
+          <span id="tracker-count" class="pill muted">0 applications</span>
+        </div>
+        <div id="tracker-list"></div>
+      </article>
+
       <div class="grid two-col">
         <article class="panel">
           <h3>Your Profile</h3>
@@ -162,6 +172,10 @@
         </article>
       </div>
     </section>
+    <footer class="panel" style="margin-top:1rem;">
+      <p class="subtle compact">Your resume stays on this machine in local storage and is never sent to job boards.
+      Nothing is submitted for you. <button id="delete-data-btn" class="btn btn-secondary" type="button">Delete my profile and data</button></p>
+    </footer>
   </main>
 
   <div class="toast-stack" id="toast-stack"></div>

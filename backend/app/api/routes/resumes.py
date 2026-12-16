@@ -78,3 +78,10 @@ def get_profile(profile_id: str) -> CandidateProfilePublic:
     if profile is None:
         raise HTTPException(status_code=404, detail=f"Unknown profile_id: {profile_id}")
     return CandidateProfilePublic.from_profile(profile)
+
+
+@router.delete("/{profile_id}")
+def delete_profile(profile_id: str) -> dict:
+    if not memory_store.delete_profile(profile_id):
+        raise HTTPException(status_code=404, detail=f"Unknown profile_id: {profile_id}")
+    return {"deleted": True, "profile_id": profile_id}

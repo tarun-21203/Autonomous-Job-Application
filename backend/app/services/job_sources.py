@@ -159,6 +159,18 @@ def _salary_meets_minimum(job: JobPosting, salary_min: int | None) -> bool | Non
     return known >= salary_min
 
 
+def _epoch_ms_to_iso(value: object) -> str | None:
+    try:
+        millis = int(float(str(value)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    if millis <= 0:
+        return None
+    from datetime import UTC, datetime
+
+    return datetime.fromtimestamp(millis / 1000, tz=UTC).isoformat()
+
+
 def _as_int(value: object) -> int | None:
     try:
         number = int(float(str(value)))  # type: ignore[arg-type]
@@ -680,6 +692,7 @@ class RemoteOKJobSource:
             salary_min=_as_int(item.get("salary_min")),
             salary_max=_as_int(item.get("salary_max")),
             salary_currency="USD" if item.get("salary_min") or item.get("salary_max") else None,
+            posted_at=str(item.get("date") or "").strip() or None,
         )
 
 
@@ -694,6 +707,8 @@ class GreenhouseJobSource:
         "datadog",
         "cloudflare",
         "robinhood",
+        "hootsuite",
+        "d2l",
     ]
 
     @property
@@ -763,6 +778,7 @@ class GreenhouseJobSource:
                     url=absolute_url or None,
                     required_skills=inferred[:6],
                     preferred_skills=inferred[6:10],
+                    posted_at=str(item.get("updated_at") or "").strip() or None,
                 )
             )
         return jobs
@@ -845,6 +861,7 @@ class LeverJobSource:
                     url=str(item.get("hostedUrl") or "").strip() or None,
                     required_skills=inferred[:6],
                     preferred_skills=inferred[6:10],
+                    posted_at=_epoch_ms_to_iso(item.get("createdAt")),
                 )
             )
         return jobs
