@@ -196,3 +196,55 @@ class SalaryFilterTests(unittest.TestCase):
         self.assertIn("unknown", ids)
         self.assertTrue(any("Excluded 1" in w for w in warnings))
         self.assertTrue(any("without salary data" in w for w in warnings))
+
+
+class ExportTests(unittest.TestCase):
+    def _fixtures(self):
+        from backend.app.schemas.domain import (
+            ApplicationRecord, CandidateProfile, ResumeRecommendation,
+        )
+        profile = CandidateProfile(
+            profile_id="p1", name="Jane Candidate", resume_text="...",
+            skills=["Python", "PostgreSQL"],
+            achievements=["Built Python APIs serving 1M requests"],
+        )
+        application = ApplicationRecord(
+            application_id="a1", profile_id="p1",
+            job=JobPosting(job_id="j1", title="Backend Engineer", company="Acme",
+                           description="Python and Kubernetes", location="Toronto",
+                           required_skills=["Python", "Kubernetes"],
+                           preferred_skills=["PostgreSQL"]),
+            recommendation="review", status="evaluated", fit_score=70.0,
+            resume_recommendation=ResumeRecommendation(
+                summary="Backend engineer with Python API experience.",
+                missing_keywords=["Kubernetes"],
+                evidence_used=["Built Python APIs serving 1M requests"],
+            ),
+            created_at="2026-12-15T00:00:00Z", updated_at="2026-12-15T00:00:00Z",
+        )
+        return profile, application
+
+    def test_tailored_resume_is_evidence_only(self) -> None:
+        from backend.app.services.export_service import tailored_resume_markdown
+
+        profile, application = self._fixtures()
+        text = tailored_resume_markdown(profile, application)
+        self.assertIn("Jane Candidate", text)
+        self.assertIn("Built Python APIs", text)
+        self.assertIn("Gaps to address", text)
+        skills_section = text.split("## Relevant skills")[1].split("##")[0]
+        self.assertNotIn("Kubernetes", skills_section)
+
+    def test_cover_letter_and_docx(self) -> None:
+        import io
+        import zipfile
+
+        from backend.app.services.export_service import cover_letter_markdown, markdown_to_docx
+
+        profile, application = self._fixtures()
+        letter = cover_letter_markdown(profile, application)
+        self.assertIn("Dear Acme hiring team", letter)
+        docx = markdown_to_docx(letter)
+        with zipfile.ZipFile(io.BytesIO(docx)) as archive:
+            self.assertIn("word/document.xml", archive.namelist())
+            self.assertIn(b"Acme", archive.read("word/document.xml"))
