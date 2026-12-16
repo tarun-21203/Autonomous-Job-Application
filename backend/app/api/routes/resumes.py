@@ -85,3 +85,16 @@ def delete_profile(profile_id: str) -> dict:
     if not memory_store.delete_profile(profile_id):
         raise HTTPException(status_code=404, detail=f"Unknown profile_id: {profile_id}")
     return {"deleted": True, "profile_id": profile_id}
+
+
+@router.get("/{profile_id}/export.json")
+def export_profile_data(profile_id: str) -> dict:
+    """Download everything stored for this profile (backup / portability)."""
+    profile = memory_store.get_profile(profile_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail=f"Unknown profile_id: {profile_id}")
+    return {
+        "profile": CandidateProfilePublic.from_profile(profile).model_dump(),
+        "applications": [a.model_dump() for a in memory_store.list_applications(profile_id)],
+        "searches": [s.model_dump() for s in memory_store.list_searches(profile_id)],
+    }

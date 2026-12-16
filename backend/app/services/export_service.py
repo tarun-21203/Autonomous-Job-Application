@@ -54,6 +54,8 @@ def tailored_resume_markdown(profile: CandidateProfile, application: Application
             "",
             ", ".join(rec.missing_keywords),
         ]
+    if profile.resume_text.strip():
+        lines += ["", "## Full original resume", "", profile.resume_text.strip()]
     lines += ["", "---", "Generated from your resume evidence. Review every line before sending.", ""]
     return "\n".join(lines)
 
@@ -164,3 +166,110 @@ def markdown_to_docx(markdown: str) -> bytes:
 def export_filename(application: ApplicationRecord, kind: str, extension: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", f"{application.job.company}-{application.job.title}".lower())
     return f"{kind}-{slug.strip('-')}.{extension}"
+
+
+def markdown_to_pdf(markdown: str) -> bytes:
+    """Minimal multi-page PDF writer (standard library only)."""
+    import textwrap
+
+    lines: list[tuple[str, int]] = []
+    for raw in markdown.splitlines():
+        line = raw.rstrip()
+        if line.strip() == "---":
+            continue
+        size = 11
+        if line.startswith("# "):
+            line, size = line[2:], 18
+        elif line.startswith("## "):
+            line, size = line[3:], 14
+        elif line.startswith("- "):
+            line = "• " + line[2:]
+        line = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
+        wrapped = textwrap.wrap(line, width=95) or [""]
+        lines.extend((part, size) for part in wrapped)
+
+    pages: list[list[tuple[str, int]]] = [[]]
+    y = 750
+    for text, size in lines:
+        step = size + 6
+        if y - step < 50:
+            pages.append([])
+            y = 750
+        pages[-1].append((text, size))
+        y -= step
+
+    objects: list[bytes] = []
+
+    def add(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    font_id = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    page_ids: list[int] = []
+    content_ids: list[int] = []
+    for page in pages:
+        stream_lines = []
+        y = 750
+        for text, size in page:
+            escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            encoded = escaped.encode("latin-1", "replace").decode("latin-1")
+            stream_lines.append(
+                f"BT /F1 {size} Tf 50 {y} Td ({encoded}) Tj ET")
+            y -= size + 6
+        stream = "\n".join(stream_lines).encode("latin-1", "replace")
+        content_ids.append(add(
+            b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream"))
+        page_ids.append(0)  # filled after pages object exists
+    pages_id = len(objects) + len(page_ids) + 1
+    for index, content_id in enumerate(content_ids):
+        page_ids[index] = add(
+            f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 612 792] "
+            f"/Contents {content_id} 0 R /Resources << /Font << /F1 {font_id} 0 R >> >> >>".encode())
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids)
+    actual_pages_id = add(f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode())
+    catalog_id = add(f"<< /Type /Catalog /Pages {actual_pages_id} 0 R >>".encode())
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for offset in offsets[1:]:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return bytes(out)
+
+
+def interview_prep_markdown(profile: CandidateProfile, application: ApplicationRecord) -> str:
+    job = application.job
+    rec = application.resume_recommendation
+    matched = _matched_skills(profile, application)
+    lines = [
+        f"# Interview prep - {job.title} at {job.company}",
+        "",
+        "## Your strongest evidence for this role",
+        "",
+    ]
+    lines.extend(f"- {item}" for item in (rec.evidence_used or profile.achievements[:5]))
+    lines += ["", "## Likely focus areas", ""]
+    lines.extend(f"- Be ready to discuss your experience with {skill}." for skill in matched[:6])
+    if rec.missing_keywords:
+        lines += ["", "## Gaps they may probe (be honest, show a learning plan)", ""]
+        lines.extend(f"- {skill}" for skill in rec.missing_keywords)
+    lines += [
+        "",
+        "## Questions to ask them",
+        "",
+        "- What does success look like in the first 90 days?",
+        "- How is the team structured, and who would I work with most?",
+        "- What are the biggest technical challenges right now?",
+        "",
+        "---",
+        "Generated from your resume evidence and the job posting.",
+        "",
+    ]
+    return "\n".join(lines)

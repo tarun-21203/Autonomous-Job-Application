@@ -265,3 +265,39 @@ class DeleteProfileTests(unittest.TestCase):
             self.assertTrue(store.delete_profile("p1"))
             self.assertIsNone(store.get_profile("p1"))
             self.assertFalse(store.delete_profile("p1"))
+
+
+class PdfExportTests(unittest.TestCase):
+    def test_pdf_and_preserved_resume(self) -> None:
+        from backend.app.services.export_service import markdown_to_pdf, tailored_resume_markdown
+
+        profile, application = ExportTests()._fixtures()
+        profile.resume_text = "Jane Candidate\nOriginal history line with Python."
+        text = tailored_resume_markdown(profile, application)
+        self.assertIn("Full original resume", text)
+        self.assertIn("Original history line", text)
+        pdf = markdown_to_pdf(text)
+        self.assertTrue(pdf.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Jane Candidate", pdf)
+        self.assertIn(b"%%EOF", pdf)
+
+
+class SeniorityAuthTests(unittest.TestCase):
+    def test_seniority_and_sponsorship_flags(self) -> None:
+        from backend.app.agents.scoring_agent import ScoringAgent
+        from backend.app.schemas.domain import CandidateProfile
+
+        profile = CandidateProfile(
+            profile_id="p1", name="Jane",
+            resume_text="Backend engineer with 1 years of experience. Python.",
+            target_roles=["Backend Engineer"], preferred_locations=["Toronto"],
+            skills=["Python"],
+        )
+        job = JobPosting(
+            job_id="j1", title="Senior Backend Engineer", company="Acme",
+            description="Python APIs. No visa sponsorship available.",
+            location="Toronto", required_skills=["Python"],
+        )
+        score, reasons = ScoringAgent().evaluate(profile, job)
+        self.assertTrue(any("Seniority check" in r for r in reasons))
+        self.assertTrue(any("sponsorship is not available" in r for r in reasons))

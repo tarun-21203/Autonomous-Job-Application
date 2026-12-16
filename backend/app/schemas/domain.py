@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 RecommendationType = Literal["apply", "review", "skip"]
 PriorityType = Literal["high", "medium", "low"]
-SearchSourceType = Literal["mock", "remoteok", "greenhouse", "lever", "serpapi"]
+SearchSourceType = Literal["mock", "remoteok", "greenhouse", "lever", "ashby", "serpapi"]
 ExecutionType = Literal["manual_browser", "email_draft", "api_stub"]
 ExecutionStatus = Literal[
     "approval_required",
@@ -135,6 +135,7 @@ class ApplicationRecord(BaseModel):
     skill_recommendations: list[SkillRecommendation] = Field(default_factory=list)
     duplicate: bool = False
     requires_human_review: bool = True
+    notes: str = ""
     created_at: str
     updated_at: str
 

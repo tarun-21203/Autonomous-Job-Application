@@ -5,6 +5,8 @@
 Find, score, and prepare applications from your own resume evidence.
 You approve every step and submit yourself: nothing is sent on your behalf.
 
+See [docs/DEMO.md](docs/DEMO.md) for a two-minute walkthrough.
+
 ## Introduction
 
 The Autonomous Job Application Agent is an intelligent platform that helps job seekers discover and evaluate roles with human oversight. Built with **FastAPI** and lightweight agent modules, the system automates research, scoring, and evidence-based resume tailoring. It does **not** submit applications: execution handlers are dry-run stubs, and a human must confirm any submission made outside the app.
@@ -26,6 +28,8 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 - **Application Tracker** – Track every role from evaluated to offer, update statuses in the UI.
 - **Tailored Downloads** – Download an evidence-based tailored resume and cover letter (DOCX or Markdown) per role. Missing skills are flagged as gaps, never claimed.
 - **Salary Filter & Freshness** – Minimum-salary filtering, posted dates, and new-match alerts on repeat searches.
+- **Interview Prep & Alerts** – Per-role interview prep download, follow-up reminders, tracker notes, and full data export (JSON).
+- **Seniority & Work Authorization Checks** – Scoring flags senior/junior mismatch and sponsorship wording in postings.
 - **Privacy Controls** – Local-only storage, delete-my-data in one click. See [PRIVACY.md](PRIVACY.md).
 - **Persistence** – Default SQLite persistence for profiles, jobs, search runs and audit history.
 
@@ -185,7 +189,7 @@ python -m unittest discover -s tests
 ## Notes & Roadmap
 
 - Execution handlers are safe stubs — the app never submits an application.
-- Job sources are mock data, RemoteOK, Greenhouse and Lever public boards, and SerpApi Google Jobs when `SERPAPI_API_KEY` is set. There is no LinkedIn scraping. Saved-search salary minimum filters out postings known to pay below it; postings without salary data are kept with a warning.
+- Job sources are mock data, RemoteOK, Greenhouse, Lever and Ashby public boards, and SerpApi Google Jobs when `SERPAPI_API_KEY` is set. There is no LinkedIn scraping. Saved-search salary minimum filters out postings known to pay below it; postings without salary data are kept with a warning.
 - This is a local, single-user app. It has no authentication or multi-user isolation, so do not expose it to the internet as-is. Resume text is stored in local SQLite for scoring and is not returned by the profile API.
 - Resume uploads are limited to 5 MB by default (`MAX_RESUME_UPLOAD_BYTES`).
 - Future improvements: provider-backed embeddings, Postgres + pgvector, richer job-source integrations, and a polished review dashboard.

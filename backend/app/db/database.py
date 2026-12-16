@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS applications (
     skill_recommendations_json TEXT NOT NULL,
     duplicate INTEGER NOT NULL,
     requires_human_review INTEGER NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(profile_id, job_fingerprint),
@@ -170,6 +171,9 @@ def initialize_database(database_path: Path) -> None:
         ):
             if column not in columns:
                 connection.execute(f"ALTER TABLE jobs ADD COLUMN {column} {kind}")
+        app_columns = {row[1] for row in connection.execute("PRAGMA table_info(applications)")}
+        if "notes" not in app_columns:
+            connection.execute("ALTER TABLE applications ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
         connection.commit()
     finally:
         connection.close()
