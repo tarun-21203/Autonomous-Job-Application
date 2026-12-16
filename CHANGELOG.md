@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- PDF exports, full original resume preserved in tailored export
+- Ashby job boards (Linear, Ramp, Notion)
+- Tracker notes, follow-up alerts, interview prep, data export
+- Seniority and work-authorization scoring checks
 - Tailored resume and cover-letter downloads (DOCX and Markdown)
 - Application tracker in the UI with status updates
 - Delete-my-data endpoint and UI control, privacy notes

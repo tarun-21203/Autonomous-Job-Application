@@ -5,6 +5,8 @@
 Find, score, and prepare applications from your own resume evidence.
 You approve every step and submit yourself: nothing is sent on your behalf.
 
+See [docs/DEMO.md](docs/DEMO.md) for a two-minute walkthrough.
+
 ## Introduction
 
 The Autonomous Job Application Agent is an intelligent platform that helps job seekers discover and evaluate roles with human oversight. Built with **FastAPI** and lightweight agent modules, the system automates research, scoring, and evidence-based resume tailoring. It does **not** submit applications: execution handlers are dry-run stubs, and a human must confirm any submission made outside the app.
@@ -26,6 +28,8 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 - **Application Tracker** – Track every role from evaluated to offer, update statuses in the UI.
 - **Tailored Downloads** – Download an evidence-based tailored resume and cover letter (DOCX or Markdown) per role. Missing skills are flagged as gaps, never claimed.
 - **Salary Filter & Freshness** – Minimum-salary filtering, posted dates, and new-match alerts on repeat searches.
+- **Interview Prep & Alerts** – Per-role interview prep download, follow-up reminders, tracker notes, and full data export (JSON).
+- **Seniority & Work Authorization Checks** – Scoring flags senior/junior mismatch and sponsorship wording in postings.
 - **Privacy Controls** – Local-only storage, delete-my-data in one click. See [PRIVACY.md](PRIVACY.md).
 - **Persistence** – Default SQLite persistence for profiles, jobs, search runs and audit history.
 
