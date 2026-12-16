@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     salary_min INTEGER,
     salary_max INTEGER,
     salary_currency TEXT,
+    posted_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -165,6 +166,7 @@ def initialize_database(database_path: Path) -> None:
             ("salary_min", "INTEGER"),
             ("salary_max", "INTEGER"),
             ("salary_currency", "TEXT"),
+            ("posted_at", "TEXT"),
         ):
             if column not in columns:
                 connection.execute(f"ALTER TABLE jobs ADD COLUMN {column} {kind}")

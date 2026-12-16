@@ -369,8 +369,8 @@ class MemoryStore:
                 INSERT INTO jobs (
                     fingerprint, job_id, title, company, description, location, source, url,
                     required_skills_json, preferred_skills_json,
-                    salary_min, salary_max, salary_currency, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    salary_min, salary_max, salary_currency, posted_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(fingerprint) DO UPDATE SET
                     job_id=excluded.job_id,
                     title=excluded.title,
@@ -384,6 +384,7 @@ class MemoryStore:
                     salary_min=excluded.salary_min,
                     salary_max=excluded.salary_max,
                     salary_currency=excluded.salary_currency,
+                    posted_at=excluded.posted_at,
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -400,6 +401,7 @@ class MemoryStore:
                     job.salary_min,
                     job.salary_max,
                     job.salary_currency,
+                    job.posted_at,
                     timestamp,
                     timestamp,
                 ),
@@ -752,6 +754,7 @@ class MemoryStore:
                 salary_min=row["salary_min"],
                 salary_max=row["salary_max"],
                 salary_currency=row["salary_currency"],
+                posted_at=row["posted_at"],
             ),
             recommendation=row["recommendation"],
             status=row["status"],
