@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from backend.app.schemas.domain import CandidateProfile, FeedbackSummary, JobPosting
+from backend.app.services.locations import location_matches
 from backend.app.services.skills import normalize_skills, skill_key
 
 
@@ -18,7 +19,7 @@ class ScoringAgent:
         required_matches = len(required & owned)
         preferred_matches = len(preferred & owned)
         role_match = any(role.lower() in job.title.lower() for role in profile.target_roles)
-        location_match = not profile.preferred_locations or (job.location and job.location in profile.preferred_locations)
+        location_match = location_matches(profile.preferred_locations, job.location)
 
         required_ratio = required_matches / max(len(required), 1)
         preferred_ratio = preferred_matches / max(len(preferred), 1) if preferred else 0.5
