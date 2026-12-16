@@ -1,5 +1,10 @@
 # Autonomous Job Application Agent with Human-in-the-Loop
 
+[![tests](https://github.com/tarun-21203/Autonomous-Job-Application/actions/workflows/tests.yml/badge.svg)](https://github.com/tarun-21203/Autonomous-Job-Application/actions/workflows/tests.yml)
+
+Find, score, and prepare applications from your own resume evidence.
+You approve every step and submit yourself: nothing is sent on your behalf.
+
 ## Introduction
 
 The Autonomous Job Application Agent is an intelligent platform that helps job seekers discover and evaluate roles with human oversight. Built with **FastAPI** and lightweight agent modules, the system automates research, scoring, and evidence-based resume tailoring. It does **not** submit applications: execution handlers are dry-run stubs, and a human must confirm any submission made outside the app.
@@ -18,6 +23,10 @@ Job search is noisy and time-consuming. Applicants often face repetitive researc
 - **Resume Tailoring** – `WritingAgent` and `ResumeCoachAgent` surface existing resume evidence for matching skills and flag missing skills as gaps. They do not invent experience.
 - **Human-in-the-Loop Orchestration** – `SupervisorAgent` enforces approval checkpoints before irreversible steps.
 - **Safe Execution Queue** – Controlled execution modes (dry-run stubs) plus explicit confirmation prevent accidental submission.
+- **Application Tracker** – Track every role from evaluated to offer, update statuses in the UI.
+- **Tailored Downloads** – Download an evidence-based tailored resume and cover letter (DOCX or Markdown) per role. Missing skills are flagged as gaps, never claimed.
+- **Salary Filter & Freshness** – Minimum-salary filtering, posted dates, and new-match alerts on repeat searches.
+- **Privacy Controls** – Local-only storage, delete-my-data in one click. See [PRIVACY.md](PRIVACY.md).
 - **Persistence** – Default SQLite persistence for profiles, jobs, search runs and audit history.
 
 ### Ranking and Evidence
@@ -81,7 +90,16 @@ DATABASE_PATH=data/agent.db
 
 ### Running the Application
 
-Start the FastAPI server (development):
+One command with Docker:
+
+```bash
+docker compose up --build
+```
+
+Then open `http://127.0.0.1:8000/`. Try it with
+[`examples/sample_resume.txt`](examples/sample_resume.txt).
+
+Or start the FastAPI server directly (development):
 
 ```bash
 uvicorn backend.app.main:app --reload --port 8000

@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      # Optional: enables Google Jobs results
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
