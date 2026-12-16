@@ -155,3 +155,44 @@ class SourcePolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SalaryFilterTests(unittest.TestCase):
+    def test_parse_salary_text(self) -> None:
+        from backend.app.services.job_sources import parse_salary_text
+
+        self.assertEqual(
+            parse_salary_text("$120,000 - $150,000 a year"), (120000, 150000, "USD"))
+        self.assertEqual(parse_salary_text("$120K-$150K"), (120000, 150000, "USD"))
+        self.assertEqual(parse_salary_text("CA$90,000 a year"), (90000, 90000, "CAD"))
+        self.assertEqual(parse_salary_text("$60 an hour"), (124800, 124800, "USD"))
+        self.assertEqual(parse_salary_text("Competitive"), (None, None, None))
+        self.assertEqual(parse_salary_text(None), (None, None, None))
+
+    def test_salary_filter_excludes_known_low_and_keeps_unknown(self) -> None:
+        from backend.app.schemas.domain import SavedSearch
+        from backend.app.services.job_sources import _rank_jobs_for_search
+
+        search = SavedSearch(
+            search_id="s1", profile_id="p1", name="Backend",
+            target_roles=["Backend Engineer"], locations=["Toronto"],
+            salary_min=120000, sources=["mock"],
+            created_at="2026-12-15T00:00:00Z", updated_at="2026-12-15T00:00:00Z",
+        )
+        jobs = [
+            JobPosting(job_id="low", title="Backend Engineer", company="LowCo",
+                       description="Python APIs", location="Toronto",
+                       salary_min=70000, salary_max=90000, salary_currency="USD"),
+            JobPosting(job_id="high", title="Backend Engineer", company="HighCo",
+                       description="Python APIs", location="Toronto",
+                       salary_min=130000, salary_max=160000, salary_currency="USD"),
+            JobPosting(job_id="unknown", title="Backend Engineer", company="QuietCo",
+                       description="Python APIs", location="Toronto"),
+        ]
+        ranked, warnings = _rank_jobs_for_search(jobs, search, limit=10)
+        ids = [job.job_id for job in ranked]
+        self.assertNotIn("low", ids)
+        self.assertIn("high", ids)
+        self.assertIn("unknown", ids)
+        self.assertTrue(any("Excluded 1" in w for w in warnings))
+        self.assertTrue(any("without salary data" in w for w in warnings))

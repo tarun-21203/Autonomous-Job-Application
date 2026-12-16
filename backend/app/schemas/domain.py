@@ -40,6 +40,9 @@ class JobPosting(BaseModel):
     url: str | None = None
     required_skills: list[str] = Field(default_factory=list)
     preferred_skills: list[str] = Field(default_factory=list)
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_currency: str | None = None
 
 
 class CandidateProfile(BaseModel):

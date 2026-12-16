@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from difflib import SequenceMatcher, get_close_matches
 import json
+import os
 import re
 from urllib import error, parse, request
 
@@ -120,6 +121,61 @@ TOKEN_PATTERN = re.compile(r"[a-z0-9+#.]+")
 def _strip_html(value: str) -> str:
     text = re.sub(r"<[^>]+>", " ", value or "")
     return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_salary_text(value: str | None) -> tuple[int | None, int | None, str | None]:
+    """Parse salary text like '$120,000 - $150,000 a year' or '$60 an hour'."""
+    if not value:
+        return None, None, None
+    text = str(value)
+    currency = "CAD" if re.search(r"CA\$|CAD", text, re.I) else "USD" if "$" in text else None
+    amounts: list[int] = []
+    for number, suffix in re.findall(r"\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?", text):
+        try:
+            amount = float(number.replace(",", ""))
+        except ValueError:
+            continue
+        if suffix:
+            amount *= 1000
+        if amount <= 0:
+            continue
+        amounts.append(int(amount))
+    if not amounts:
+        return None, None, currency
+    hourly = bool(re.search(r"per hour|/hour|an hour|hourly", text, re.I))
+    if hourly:
+        amounts = [amount * 2080 for amount in amounts]
+    low, high = min(amounts), max(amounts)
+    return low, high, currency
+
+
+def _salary_meets_minimum(job: JobPosting, salary_min: int | None) -> bool | None:
+    """True/False when salary is known, None when the posting omits it."""
+    if not salary_min:
+        return True
+    known = job.salary_max or job.salary_min
+    if known is None:
+        return None
+    return known >= salary_min
+
+
+def _as_int(value: object) -> int | None:
+    try:
+        number = int(float(str(value)))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def _country_code(location: str) -> str:
+    text = (location or "").lower()
+    if "canada" in text or "toronto" in text or "vancouver" in text:
+        return "ca"
+    if "india" in text or "bengaluru" in text or "bangalore" in text:
+        return "in"
+    if "united kingdom" in text or "london" in text:
+        return "uk"
+    return "us"
 
 
 def _clean_term(value: str) -> str:
@@ -289,7 +345,15 @@ def _job_relevance(job: JobPosting, search: SavedSearch) -> float:
 
 def _rank_jobs_for_search(jobs: list[JobPosting], search: SavedSearch, limit: int) -> tuple[list[JobPosting], list[str]]:
     ranked: list[JobRelevance] = []
+    salary_unknown = 0
+    salary_excluded = 0
     for job in jobs:
+        meets = _salary_meets_minimum(job, search.salary_min)
+        if meets is False:
+            salary_excluded += 1
+            continue
+        if meets is None:
+            salary_unknown += 1
         score = _job_relevance(job, search)
         if score >= 0:
             ranked.append(JobRelevance(job=job, score=score))
@@ -303,6 +367,13 @@ def _rank_jobs_for_search(jobs: list[JobPosting], search: SavedSearch, limit: in
     if adjustments:
         warnings.append(f"Normalized search input: {', '.join(adjustments)}.")
 
+    if search.salary_min and salary_excluded:
+        warnings.append(
+            f"Excluded {salary_excluded} job(s) paying below {search.salary_min}.")
+    if search.salary_min and salary_unknown:
+        warnings.append(
+            f"Kept {salary_unknown} job(s) without salary data; "
+            "verify pay before applying.")
     selected = strong or related or ranked
     if ranked and not strong:
         warnings.append("No exact matches were found, so nearest related jobs were returned.")
@@ -362,6 +433,9 @@ class MockJobSource:
                         url=f"https://example.com/jobs/{job_id}",
                         required_skills=list(dict.fromkeys(search.required_skills or [primary_skill, "SQL"])),
                         preferred_skills=list(dict.fromkeys(search.preferred_skills or ["Docker", "AWS"])),
+                        salary_min=80000 + index * 20000,
+                        salary_max=110000 + index * 20000,
+                        salary_currency="USD",
                     )
                 )
             if len(jobs) >= limit:
@@ -478,7 +552,7 @@ class SerpApiJobSource:
             "api_key": self.api_key,
             "q": query,
             "hl": "en",
-            "gl": "us",
+            "gl": _country_code(location),
         }
         if location:
             params["location"] = location
@@ -526,6 +600,11 @@ class SerpApiJobSource:
             skills = _infer_skills(f"{title} {description}")
             required = skills[:6]
             preferred = skills[6:10]
+            extensions = item.get("detected_extensions")
+            salary_text = (
+                extensions.get("salary") if isinstance(extensions, dict) else None)
+            salary_low, salary_high, salary_currency = parse_salary_text(
+                str(salary_text) if salary_text else None)
 
             jobs.append(
                 JobPosting(
@@ -538,6 +617,9 @@ class SerpApiJobSource:
                     url=url,
                     required_skills=required,
                     preferred_skills=preferred,
+                    salary_min=salary_low,
+                    salary_max=salary_high,
+                    salary_currency=salary_currency,
                 )
             )
         return jobs
@@ -595,13 +677,16 @@ class RemoteOKJobSource:
             url=url,
             required_skills=combined[:6],
             preferred_skills=combined[6:10],
+            salary_min=_as_int(item.get("salary_min")),
+            salary_max=_as_int(item.get("salary_max")),
+            salary_currency="USD" if item.get("salary_min") or item.get("salary_max") else None,
         )
 
 
 class GreenhouseJobSource:
     source_name = "greenhouse"
     base_url = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
-    boards = [
+    default_boards = [
         "airbnb",
         "coinbase",
         "stripe",
@@ -613,6 +698,12 @@ class GreenhouseJobSource:
         "canva",
         "robinhood",
     ]
+
+    @property
+    def boards(self) -> list[str]:
+        configured = os.getenv("GREENHOUSE_BOARDS", "")
+        boards = [b.strip() for b in configured.split(",") if b.strip()]
+        return boards or list(self.default_boards)
 
     def fetch_jobs(self, search: SavedSearch, limit: int) -> FetchResult:
         candidates: list[JobPosting] = []
@@ -683,7 +774,7 @@ class GreenhouseJobSource:
 class LeverJobSource:
     source_name = "lever"
     base_url = "https://api.lever.co/v0/postings/{company}?mode=json"
-    companies = [
+    default_companies = [
         "figma",
         "netlify",
         "sourcegraph",
@@ -693,6 +784,12 @@ class LeverJobSource:
         "scaleai",
         "robinhood",
     ]
+
+    @property
+    def companies(self) -> list[str]:
+        configured = os.getenv("LEVER_COMPANIES", "")
+        companies = [c.strip() for c in configured.split(",") if c.strip()]
+        return companies or list(self.default_companies)
 
     def fetch_jobs(self, search: SavedSearch, limit: int) -> FetchResult:
         candidates: list[JobPosting] = []
