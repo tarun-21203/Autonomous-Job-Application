@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from backend.app.schemas.domain import CandidateProfile, FeedbackSummary, JobPosting
+from backend.app.services.locations import location_matches
+from backend.app.services.skills import normalize_skills, skill_key
 
 
 class ScoringAgent:
@@ -10,14 +12,14 @@ class ScoringAgent:
         job: JobPosting,
         feedback_summary: FeedbackSummary | None = None,
     ) -> tuple[float, list[str]]:
-        owned = {skill.lower() for skill in profile.skills}
-        required = {skill.lower() for skill in job.required_skills}
-        preferred = {skill.lower() for skill in job.preferred_skills}
+        owned = {skill_key(skill) for skill in profile.skills}
+        required = {skill_key(skill) for skill in normalize_skills(job.required_skills)}
+        preferred = {skill_key(skill) for skill in normalize_skills(job.preferred_skills)}
 
         required_matches = len(required & owned)
         preferred_matches = len(preferred & owned)
         role_match = any(role.lower() in job.title.lower() for role in profile.target_roles)
-        location_match = not profile.preferred_locations or (job.location and job.location in profile.preferred_locations)
+        location_match = location_matches(profile.preferred_locations, job.location)
 
         required_ratio = required_matches / max(len(required), 1)
         preferred_ratio = preferred_matches / max(len(preferred), 1) if preferred else 0.5
@@ -40,8 +42,10 @@ class ScoringAgent:
 
         if feedback_summary and feedback_summary.total_applications:
             successful_roles = {item.role.lower() for item in feedback_summary.successful_roles}
-            successful_skills = {item.skill.lower() for item in feedback_summary.successful_skills}
-            recurring_missing_skills = {item.skill.lower() for item in feedback_summary.recurring_missing_skills}
+            successful_skills = {skill_key(item.skill) for item in feedback_summary.successful_skills}
+            recurring_missing_skills = {
+                skill_key(item.skill) for item in feedback_summary.recurring_missing_skills
+            }
 
             if any(role in job.title.lower() or job.title.lower() in role for role in successful_roles):
                 score += 8

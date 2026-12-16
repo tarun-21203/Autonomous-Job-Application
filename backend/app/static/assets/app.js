@@ -180,7 +180,7 @@ async function handleTargetSubmit(event) {
       companies_exclude: [],
       required_skills: [], // Don't ask user for skills
       preferred_skills: [], // Don't ask user for skills
-      sources: ["serpapi", "linkedin", "remoteok", "greenhouse", "lever"],
+      sources: ["serpapi", "remoteok", "greenhouse", "lever"],
     },
   };
 

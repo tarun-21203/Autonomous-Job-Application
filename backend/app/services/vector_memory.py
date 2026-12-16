@@ -49,7 +49,7 @@ class FaissVectorMemory:
         self.embedder = HashedEmbedder(dimension=dimension)
         if faiss is None or np is None:
             raise VectorMemoryUnavailableError(
-                "FAISS or NumPy is not installed. Add 'faiss-cpu' and 'numpy' to enable semantic memory."
+                "FAISS or NumPy is not installed. Add 'faiss-cpu' and 'numpy' to enable keyword-vector ranking."
             )
 
     def index_jobs(self, profile_id: str, jobs: list[JobPosting]) -> None:
@@ -99,7 +99,7 @@ class FaissVectorMemory:
                     fit_score=fit_score,
                     combined_score=round(combined, 2),
                     reason=(
-                        "Ranked with hashed semantic similarity over the goal text and combined with current fit score."
+                        "Ranked with hashed keyword similarity over the goal text and combined with current fit score. This is not embedding-based semantic search."
                     ),
                 )
             )

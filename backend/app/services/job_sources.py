@@ -8,6 +8,7 @@ from urllib import error, parse, request
 
 from backend.app.core.config import settings
 from backend.app.schemas.domain import JobPosting, SavedSearch
+from backend.app.services.skills import SKILL_ALIASES, detect_skills, normalize_skills, text_contains_skill
 
 
 class JobSourceError(RuntimeError):
@@ -33,38 +34,7 @@ class QueryVariant:
     label: str
 
 
-SKILL_VOCAB = [
-    "Python",
-    "Java",
-    "JavaScript",
-    "TypeScript",
-    "Go",
-    "Rust",
-    "C#",
-    "C++",
-    "SQL",
-    "PostgreSQL",
-    "MySQL",
-    "FastAPI",
-    "Django",
-    "Flask",
-    "Node.js",
-    "React",
-    "Angular",
-    "Vue",
-    "Kubernetes",
-    "Docker",
-    "AWS",
-    "Azure",
-    "GCP",
-    "Terraform",
-    "Kafka",
-    "Spark",
-    "Redis",
-    "GraphQL",
-    "Machine Learning",
-    "PyTorch",
-]
+SKILL_VOCAB = list(SKILL_ALIASES)
 
 ROLE_ALIASES = {
     "backend developer": "Backend Engineer",
@@ -282,8 +252,12 @@ def _job_relevance(job: JobPosting, search: SavedSearch) -> float:
         keyword_hits = sum(1 for keyword in keywords if keyword.lower() in haystack)
         score += min(18.0, keyword_hits * 5.0)
 
-    required_hits = sum(1 for skill in search.required_skills if skill.lower() in haystack)
-    preferred_hits = sum(1 for skill in search.preferred_skills if skill.lower() in haystack)
+    required_hits = sum(
+        1 for skill in normalize_skills(search.required_skills) if text_contains_skill(haystack, skill)
+    )
+    preferred_hits = sum(
+        1 for skill in normalize_skills(search.preferred_skills) if text_contains_skill(haystack, skill)
+    )
     score += min(24.0, required_hits * 7.0)
     score += min(12.0, preferred_hits * 4.0)
 
@@ -337,8 +311,7 @@ def _rank_jobs_for_search(jobs: list[JobPosting], search: SavedSearch, limit: in
 
 
 def _infer_skills(text: str) -> list[str]:
-    lower_text = text.lower()
-    return [skill for skill in SKILL_VOCAB if skill.lower() in lower_text][:10]
+    return detect_skills(text)[:10]
 
 
 def _build_haystack(job: JobPosting) -> str:
@@ -622,109 +595,6 @@ class RemoteOKJobSource:
             url=url,
             required_skills=combined[:6],
             preferred_skills=combined[6:10],
-        )
-
-
-class LinkedInJobSource:
-    source_name = "linkedin"
-    endpoint = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-    card_pattern = re.compile(r"<li[^>]*class=\"[^\"]*base-card[^\"]*\"[^>]*>(.*?)</li>", re.DOTALL)
-
-    def fetch_jobs(self, search: SavedSearch, limit: int) -> FetchResult:
-        warnings: list[str] = []
-        jobs: list[JobPosting] = []
-        seen: set[str] = set()
-
-        queries = self._build_queries(search)
-        for keywords, location in queries:
-            if len(jobs) >= limit:
-                break
-            start = 0
-            while len(jobs) < limit and start < 75:
-                page_jobs = self._fetch_page(search, keywords, location, start)
-                if not page_jobs:
-                    break
-                for job in page_jobs:
-                    key = f"{job.company.lower()}::{job.title.lower()}::{(job.location or '').lower()}"
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    jobs.append(job)
-                    if len(jobs) >= limit:
-                        break
-                start += len(page_jobs)
-
-        jobs, ranking_warnings = _rank_jobs_for_search(jobs, search, limit)
-        warnings.extend(ranking_warnings)
-        if not jobs:
-            warnings.append("LinkedIn returned no jobs or blocked the guest search for current filters.")
-        return FetchResult(jobs=jobs[:limit], warnings=warnings)
-
-    def _build_queries(self, search: SavedSearch) -> list[tuple[str, str]]:
-        roles = _normalised_roles(search) or search.target_roles or search.keywords or ["Software Engineer"]
-        roles = _unique_terms(roles + _related_roles(roles) + ["Software Engineer"])[:5]
-        locations = _normalised_locations(search) or (["Remote"] if search.remote_only else [""])
-        if "" not in locations:
-            locations.append("")
-        return [(role.strip(), location.strip()) for role in roles for location in locations if role.strip()][:8]
-
-    def _fetch_page(self, search: SavedSearch, keywords: str, location: str, start: int) -> list[JobPosting]:
-        params = {"keywords": keywords, "location": location, "start": str(start)}
-        req = request.Request(
-            f"{self.endpoint}?{parse.urlencode(params)}",
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                "Accept-Language": "en-US,en;q=0.9",
-            },
-        )
-        try:
-            with request.urlopen(req, timeout=20) as response:
-                payload = response.read().decode("utf-8", errors="ignore")
-        except error.URLError as exc:
-            raise JobSourceError(f"Failed to fetch LinkedIn jobs: {exc}") from exc
-
-        cards = self.card_pattern.findall(payload)
-        jobs: list[JobPosting] = []
-        for card in cards:
-            parsed = self._parse_card(card)
-            if parsed is None:
-                continue
-            jobs.append(parsed)
-        return jobs
-
-    def _parse_card(self, card_html: str) -> JobPosting | None:
-        url_match = re.search(r"href=\"([^\"]*linkedin\.com/jobs/view/[^\"]+)\"", card_html)
-        title_match = re.search(r"base-search-card__title[^>]*>\s*(.*?)\s*<", card_html, re.DOTALL)
-        company_match = re.search(
-            r"base-search-card__subtitle[^>]*>.*?<a[^>]*>\s*(.*?)\s*</a>",
-            card_html,
-            re.DOTALL,
-        )
-        location_match = re.search(r"job-search-card__location[^>]*>\s*(.*?)\s*<", card_html, re.DOTALL)
-
-        title = _strip_html(title_match.group(1)) if title_match else ""
-        company = _strip_html(company_match.group(1)) if company_match else ""
-        location = _strip_html(location_match.group(1)) if location_match else "Remote"
-        url = url_match.group(1) if url_match else None
-        if not title or not company:
-            return None
-
-        job_id_match = re.search(r"/jobs/view/(\d+)", url or "")
-        job_id = f"linkedin-{job_id_match.group(1)}" if job_id_match else f"linkedin-{parse.quote_plus(company + '-' + title)}"
-        description = f"LinkedIn job posting: {title} at {company}."
-        inferred = _infer_skills(f"{title} {description}")
-        required = inferred[:5] if inferred else ["Communication", "Problem Solving"]
-        return JobPosting(
-            job_id=job_id,
-            title=title,
-            company=company,
-            description=description,
-            location=location,
-            source=self.source_name,
-            url=url,
-            required_skills=required,
-            preferred_skills=inferred[5:8],
         )
 
 
