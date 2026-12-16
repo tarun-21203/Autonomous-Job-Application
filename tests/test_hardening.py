@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import unittest
+
+from pydantic import ValidationError
+
+from backend.app.agents.scoring_agent import ScoringAgent
+from backend.app.agents.writing_agent import WritingAgent
+from backend.app.schemas.domain import (
+    CandidateProfilePublic,
+    JobPosting,
+    SavedSearchCreateRequest,
+)
+from backend.app.services.locations import location_matches
+from backend.app.services.rag_service import retrieve_relevant_evidence
+from backend.app.services.resume_parser import (
+    ResumeParsingError,
+    build_profile,
+    extract_resume_text,
+)
+from backend.app.services.skills import detect_skills, normalize_skills
+
+
+class SkillDetectionTests(unittest.TestCase):
+    def test_detects_java_and_aliases_without_substring_false_positives(self) -> None:
+        skills = detect_skills(
+            "Java Spring Boot Python PostgreSQL Node.js. "
+            "Worked on digital storage systems in Spring 2025."
+        )
+
+        self.assertIn("Java", skills)
+        self.assertIn("Spring Boot", skills)
+        self.assertIn("PostgreSQL", skills)
+        self.assertIn("Node.js", skills)
+        self.assertNotIn("Git", skills)
+        self.assertNotIn("RAG", skills)
+        self.assertNotIn("JavaScript", skills)
+
+    def test_normalize_skills_deduplicates_aliases(self) -> None:
+        self.assertEqual(
+            normalize_skills(["postgres", "PostgreSQL", "node", "Node.js", "spring"]),
+            ["PostgreSQL", "Node.js", "Spring Boot"],
+        )
+
+
+class ScoringRegressionTests(unittest.TestCase):
+    def test_fully_matching_resume_scores_as_apply(self) -> None:
+        profile = build_profile(
+            resume_text=(
+                "Java Spring Boot Python FastAPI SQL Docker AWS. "
+                "Built PostgreSQL and Node.js services that improved latency by 32 percent."
+            ),
+            target_roles=["Backend Engineer"],
+            preferred_locations=["Toronto"],
+        )
+        job = JobPosting(
+            job_id="job-perfect",
+            title="Backend Engineer",
+            company="AuditCo",
+            description="Java Python APIs",
+            location="Toronto, ON",
+            required_skills=["Java", "Python", "PostgreSQL", "Node.js"],
+            preferred_skills=[],
+        )
+
+        score, rationale = ScoringAgent().evaluate(profile, job)
+
+        self.assertGreaterEqual(score, 75)
+        self.assertIn("Matched 4 of 4 required skills.", rationale)
+        self.assertIn("Location is compatible with current preferences.", rationale)
+
+    def test_location_aliases_match(self) -> None:
+        self.assertTrue(location_matches(["Toronto"], "Toronto, ON"))
+        self.assertTrue(location_matches(["Ontario"], "Toronto, ON"))
+        self.assertTrue(location_matches(["Canada"], "Toronto, Canada"))
+        self.assertTrue(location_matches(["Remote"], "Remote - Canada"))
+        self.assertFalse(location_matches(["Toronto"], "Vancouver, BC"))
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_missing_skill_is_not_suggested_as_resume_bullet(self) -> None:
+        profile = build_profile(
+            resume_text="Python FastAPI services improved response time by 20 percent.",
+            target_roles=["Backend Engineer"],
+            preferred_locations=[],
+        )
+        job = JobPosting(
+            job_id="job-gap",
+            title="Backend Engineer",
+            company="GapCo",
+            description="Kubernetes platform work",
+            required_skills=["Python", "Kubernetes"],
+        )
+
+        recommendation = WritingAgent().recommend(profile, job)
+
+        self.assertEqual(recommendation.missing_keywords, ["Kubernetes"])
+        self.assertTrue(
+            any("Do not claim Kubernetes" in suggestion for suggestion in recommendation.bullet_suggestions)
+        )
+        self.assertFalse(
+            any(
+                "emphasize Kubernetes" in suggestion
+                for suggestion in recommendation.bullet_suggestions
+            )
+        )
+
+    def test_irrelevant_achievements_are_not_evidence(self) -> None:
+        profile = build_profile(
+            resume_text="Led a photography club with 40 members and organised 12 events.",
+            target_roles=["Backend Engineer"],
+            preferred_locations=[],
+        )
+        job = JobPosting(
+            job_id="job-k8s",
+            title="Platform Engineer",
+            company="PlatformCo",
+            description="Kubernetes",
+            required_skills=["Kubernetes"],
+        )
+
+        self.assertEqual(retrieve_relevant_evidence(profile, job), [])
+
+
+class UploadHardeningTests(unittest.TestCase):
+    def test_corrupt_docx_raises_parsing_error(self) -> None:
+        with self.assertRaises(ResumeParsingError):
+            extract_resume_text("resume.docx", b"not a zip")
+
+    def test_corrupt_pdf_raises_parsing_error(self) -> None:
+        with self.assertRaises(ResumeParsingError):
+            extract_resume_text("resume.pdf", b"not a pdf")
+
+    def test_public_profile_excludes_resume_text(self) -> None:
+        profile = build_profile(
+            resume_text="Python developer with private contact details.",
+            target_roles=["Backend Engineer"],
+            preferred_locations=[],
+        )
+
+        public = CandidateProfilePublic.from_profile(profile)
+
+        self.assertNotIn("resume_text", public.model_dump())
+
+
+class SourcePolicyTests(unittest.TestCase):
+    def test_linkedin_is_not_an_available_source(self) -> None:
+        with self.assertRaises(ValidationError):
+            SavedSearchCreateRequest(
+                profile_id="profile-1",
+                name="LinkedIn search",
+                sources=["linkedin"],  # type: ignore[list-item]
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
