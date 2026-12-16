@@ -12,6 +12,7 @@ from backend.app.schemas.domain import (
 )
 from backend.app.services.job_sources import (
     FetchResult,
+    AshbyJobSource,
     GreenhouseJobSource,
     LeverJobSource,
     JobSourceError,
@@ -36,6 +37,7 @@ class SearchService:
             "remoteok": RemoteOKJobSource(),
             "greenhouse": GreenhouseJobSource(),
             "lever": LeverJobSource(),
+            "ashby": AshbyJobSource(),
             "serpapi": SerpApiJobSource(),
         }
 

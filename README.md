@@ -185,7 +185,7 @@ python -m unittest discover -s tests
 ## Notes & Roadmap
 
 - Execution handlers are safe stubs — the app never submits an application.
-- Job sources are mock data, RemoteOK, Greenhouse and Lever public boards, and SerpApi Google Jobs when `SERPAPI_API_KEY` is set. There is no LinkedIn scraping. Saved-search salary minimum filters out postings known to pay below it; postings without salary data are kept with a warning.
+- Job sources are mock data, RemoteOK, Greenhouse, Lever and Ashby public boards, and SerpApi Google Jobs when `SERPAPI_API_KEY` is set. There is no LinkedIn scraping. Saved-search salary minimum filters out postings known to pay below it; postings without salary data are kept with a warning.
 - This is a local, single-user app. It has no authentication or multi-user isolation, so do not expose it to the internet as-is. Resume text is stored in local SQLite for scoring and is not returned by the profile API.
 - Resume uploads are limited to 5 MB by default (`MAX_RESUME_UPLOAD_BYTES`).
 - Future improvements: provider-backed embeddings, Postgres + pgvector, richer job-source integrations, and a polished review dashboard.

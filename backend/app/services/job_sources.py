@@ -865,3 +865,69 @@ class LeverJobSource:
                 )
             )
         return jobs
+
+
+class AshbyJobSource:
+    source_name = "ashby"
+    base_url = "https://api.ashbyhq.com/posting-api/job-board/{company}"
+    # Verified live December 2026; override with ASHBY_COMPANIES.
+    default_companies = ["linear", "ramp", "notion"]
+
+    @property
+    def companies(self) -> list[str]:
+        configured = os.getenv("ASHBY_COMPANIES", "")
+        companies = [c.strip() for c in configured.split(",") if c.strip()]
+        return companies or list(self.default_companies)
+
+    def fetch_jobs(self, search: SavedSearch, limit: int) -> FetchResult:
+        candidates: list[JobPosting] = []
+        warnings: list[str] = []
+        for company in self.companies:
+            if len(candidates) >= max(limit * 4, limit):
+                break
+            try:
+                candidates.extend(self._fetch_company(company))
+            except JobSourceError as error_message:
+                warnings.append(str(error_message))
+        jobs, ranking_warnings = _rank_jobs_for_search(candidates, search, limit)
+        warnings.extend(ranking_warnings)
+        if not jobs:
+            warnings.append("Ashby boards returned no jobs matching current filters.")
+        return FetchResult(jobs=jobs[:limit], warnings=warnings)
+
+    def _fetch_company(self, company: str) -> list[JobPosting]:
+        req = request.Request(
+            self.base_url.format(company=company),
+            headers={"User-Agent": "AutonomousJobApplicationAgent/0.1"},
+        )
+        try:
+            with request.urlopen(req, timeout=20) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except error.HTTPError as exc:
+            raise JobSourceError(f"Ashby company '{company}' unavailable: {exc.code}") from exc
+        except error.URLError as exc:
+            raise JobSourceError(f"Failed to fetch Ashby company '{company}': {exc}") from exc
+
+        jobs: list[JobPosting] = []
+        for item in payload.get("jobs", []):
+            title = str(item.get("title") or "").strip()
+            if not title or item.get("isListed") is False:
+                continue
+            description = _strip_html(str(item.get("descriptionPlain") or ""))
+            company_name = company.replace("-", " ").title()
+            inferred = _infer_skills(f"{title} {description}")
+            jobs.append(
+                JobPosting(
+                    job_id=f"ashby-{item.get('id')}",
+                    title=title,
+                    company=company_name,
+                    description=description or f"{title} role at {company_name}.",
+                    location=str(item.get("location") or "Remote").strip(),
+                    source=self.source_name,
+                    url=str(item.get("jobUrl") or "").strip() or None,
+                    required_skills=inferred[:6],
+                    preferred_skills=inferred[6:10],
+                    posted_at=str(item.get("publishedAt") or "").strip() or None,
+                )
+            )
+        return jobs
