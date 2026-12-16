@@ -34,7 +34,7 @@ async def _read_upload(file: UploadFile) -> bytes:
         if total > limit:
             raise HTTPException(
                 status_code=413,
-                detail=f"Resume file is too large. Maximum size is {limit // (1024 * 1024)} MB.",
+                detail=f"Resume file is too large. Maximum size is {limit / (1024 * 1024):g} MB.",
             )
         chunks.append(chunk)
     return b"".join(chunks)
