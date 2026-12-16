@@ -52,8 +52,34 @@ class CandidateProfile(BaseModel):
     achievements: list[str] = Field(default_factory=list)
 
 
+class CandidateProfilePublic(BaseModel):
+    """Profile shape returned by the API.
+
+    The full resume text stays in local storage for scoring and is never
+    returned to API callers.
+    """
+
+    profile_id: str
+    name: str | None = None
+    target_roles: list[str] = Field(default_factory=list)
+    preferred_locations: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+    achievements: list[str] = Field(default_factory=list)
+
+    @classmethod
+    def from_profile(cls, profile: CandidateProfile) -> "CandidateProfilePublic":
+        return cls(
+            profile_id=profile.profile_id,
+            name=profile.name,
+            target_roles=profile.target_roles,
+            preferred_locations=profile.preferred_locations,
+            skills=profile.skills,
+            achievements=profile.achievements,
+        )
+
+
 class ResumeUploadResponse(BaseModel):
-    profile: CandidateProfile
+    profile: CandidateProfilePublic
     summary: str
 
 

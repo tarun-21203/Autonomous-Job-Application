@@ -53,11 +53,21 @@ for env_path in _iter_env_paths():
     _load_env_file(env_path)
 
 
+def _int_setting(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = os.getenv("APP_NAME", "Autonomous Job Application Agent")
-    min_apply_score: int = int(os.getenv("MIN_APPLY_SCORE", "75"))
-    min_review_score: int = int(os.getenv("MIN_REVIEW_SCORE", "50"))
+    min_apply_score: int = _int_setting("MIN_APPLY_SCORE", 75)
+    min_review_score: int = _int_setting("MIN_REVIEW_SCORE", 50)
+    max_resume_upload_bytes: int = max(
+        1, _int_setting("MAX_RESUME_UPLOAD_BYTES", 5 * 1024 * 1024)
+    )
     database_path: Path = Path(os.getenv("DATABASE_PATH", "data/agent.db"))
     serpapi_api_key: str = os.getenv("SERPAPI_API_KEY", "")
 

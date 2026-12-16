@@ -74,15 +74,29 @@ def build_profile(
     )
 
 
+_MAX_DOCX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+
 def _extract_docx_text(content: bytes) -> str:
     namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-    with zipfile.ZipFile(BytesIO(content)) as archive:
-        try:
-            document_xml = archive.read("word/document.xml")
-        except KeyError as error:
-            raise ResumeParsingError("The DOCX file is missing its main document content.") from error
+    try:
+        with zipfile.ZipFile(BytesIO(content)) as archive:
+            try:
+                info = archive.getinfo("word/document.xml")
+            except KeyError as error:
+                raise ResumeParsingError(
+                    "The DOCX file is missing its main document content."
+                ) from error
+            if info.file_size > _MAX_DOCX_DOCUMENT_BYTES:
+                raise ResumeParsingError("The DOCX document content is too large to process.")
+            document_xml = archive.read(info)
+    except zipfile.BadZipFile as error:
+        raise ResumeParsingError("The uploaded DOCX file is corrupted or invalid.") from error
 
-    root = ElementTree.fromstring(document_xml)
+    try:
+        root = ElementTree.fromstring(document_xml)
+    except ElementTree.ParseError as error:
+        raise ResumeParsingError("The uploaded DOCX file is corrupted or invalid.") from error
     paragraphs: list[str] = []
     for paragraph in root.findall(".//w:p", namespace):
         fragments = [node.text for node in paragraph.findall(".//w:t", namespace) if node.text]
@@ -100,6 +114,9 @@ def _extract_pdf_text(content: bytes) -> str:
             "PDF parsing requires the optional dependency 'pypdf'. Install project dependencies first."
         ) from error
 
-    reader = PdfReader(BytesIO(content))
-    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    try:
+        reader = PdfReader(BytesIO(content))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    except Exception as error:  # pypdf raises several unrelated error types
+        raise ResumeParsingError("The uploaded PDF file is corrupted or invalid.") from error
     return text
